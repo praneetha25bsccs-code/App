@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -9,11 +8,11 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { AppButton, AppInput } from '../components';
 import {
   borderWidth,
   cardStyles,
@@ -26,30 +25,7 @@ import {
   tokens,
   typography,
 } from '../theme/theme';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
-
-function validateEmail(value) {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return 'Please enter your email address.';
-  }
-  if (!EMAIL_REGEX.test(trimmed)) {
-    return 'Please enter a valid email address.';
-  }
-  return '';
-}
-
-function validatePassword(value) {
-  if (!value) {
-    return 'Please enter your password.';
-  }
-  if (value.length < MIN_PASSWORD_LENGTH) {
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
-  }
-  return '';
-}
+import { validateEmail, validatePassword } from '../utils/validation';
 
 /**
  * Compact geometric MovingMate mark for auth headers.
@@ -68,9 +44,8 @@ function BrandMark() {
 /**
  * LoginScreen
  *
- * Keyboard-friendly sign-in screen with email & password inputs,
- * password visibility toggle, inline validation, loading-aware login
- * button, and a navigation link to Registration.
+ * Keyboard-friendly sign-in screen reusing shared AppInput and AppButton
+ * components with email/password validation and register navigation link.
  */
 export default function LoginScreen({
   onLogin = () => {},
@@ -80,8 +55,6 @@ export default function LoginScreen({
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState(null);
   const [touched, setTouched] = useState({ email: false, password: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -92,19 +65,8 @@ export default function LoginScreen({
   const emailError = touched.email ? validateEmail(email) : '';
   const passwordError = touched.password ? validatePassword(password) : '';
 
-  const handleEmailChange = (text) => {
-    setEmail(text);
+  const clearFormError = () => {
     if (formError) setFormError('');
-  };
-
-  const handlePasswordChange = (text) => {
-    setPassword(text);
-    if (formError) setFormError('');
-  };
-
-  const handleBlur = (field) => {
-    setFocusedField(null);
-    setTouched((prev) => ({ ...prev, [field]: true }));
   };
 
   const handleSubmit = async () => {
@@ -112,14 +74,11 @@ export default function LoginScreen({
     setFormError('');
     setTouched({ email: true, password: true });
 
-    const nextEmailError = validateEmail(email);
-    const nextPasswordError = validatePassword(password);
-
-    if (nextEmailError) {
+    if (validateEmail(email)) {
       emailInputRef.current?.focus();
       return;
     }
-    if (nextPasswordError) {
+    if (validatePassword(password)) {
       passwordInputRef.current?.focus();
       return;
     }
@@ -202,52 +161,33 @@ export default function LoginScreen({
                 </View>
               ) : null}
 
-              {/* Email Field */}
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Email address</Text>
-                <View
-                  style={[
-                    components.input.container,
-                    focusedField === 'email' && components.input.focused,
-                    emailError && components.input.error,
-                  ]}
-                >
-                  <TextInput
-                    ref={emailInputRef}
-                    style={styles.inputText}
-                    value={email}
-                    onChangeText={handleEmailChange}
-                    onFocus={() => setFocusedField('email')}
-                    onBlur={() => handleBlur('email')}
-                    placeholder="you@example.com"
-                    placeholderTextColor={components.input.placeholderColor}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoComplete="email"
-                    textContentType="emailAddress"
-                    returnKeyType="next"
-                    blurOnSubmit={false}
-                    onSubmitEditing={() => passwordInputRef.current?.focus()}
-                    editable={!isSubmitting}
-                    accessibilityLabel="Email address"
-                  />
-                </View>
-                {emailError ? (
-                  <Text
-                    style={styles.errorText}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {emailError}
-                  </Text>
-                ) : null}
-              </View>
+              <AppInput
+                ref={emailInputRef}
+                label="Email address"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  clearFormError();
+                }}
+                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                placeholder="you@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
+                error={emailError}
+                editable={!isSubmitting}
+              />
 
-              {/* Password Field */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.label}>Password</Text>
-                  {onForgotPassword ? (
+              <AppInput
+                ref={passwordInputRef}
+                label="Password"
+                labelRight={
+                  onForgotPassword ? (
                     <TouchableOpacity
                       onPress={onForgotPassword}
                       hitSlop={tokens.hitSlop.sm}
@@ -256,87 +196,35 @@ export default function LoginScreen({
                     >
                       <Text style={styles.forgotLink}>Forgot password?</Text>
                     </TouchableOpacity>
-                  ) : null}
-                </View>
+                  ) : null
+                }
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  clearFormError();
+                }}
+                onBlur={() =>
+                  setTouched((prev) => ({ ...prev, password: true }))
+                }
+                placeholder="Enter your password"
+                secureTextEntry
+                showPasswordToggle
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="password"
+                textContentType="password"
+                returnKeyType="done"
+                onSubmitEditing={handleSubmit}
+                error={passwordError}
+                editable={!isSubmitting}
+              />
 
-                <View
-                  style={[
-                    components.input.container,
-                    styles.passwordContainer,
-                    focusedField === 'password' && components.input.focused,
-                    passwordError && components.input.error,
-                  ]}
-                >
-                  <TextInput
-                    ref={passwordInputRef}
-                    style={[styles.inputText, styles.passwordInput]}
-                    value={password}
-                    onChangeText={handlePasswordChange}
-                    onFocus={() => setFocusedField('password')}
-                    onBlur={() => handleBlur('password')}
-                    placeholder="Enter your password"
-                    placeholderTextColor={components.input.placeholderColor}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoComplete="password"
-                    textContentType="password"
-                    returnKeyType="done"
-                    onSubmitEditing={handleSubmit}
-                    editable={!isSubmitting}
-                    accessibilityLabel="Password"
-                  />
-
-                  <TouchableOpacity
-                    style={styles.visibilityToggle}
-                    onPress={() => setShowPassword((prev) => !prev)}
-                    hitSlop={tokens.hitSlop.sm}
-                    activeOpacity={tokens.opacity.pressed}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      showPassword ? 'Hide password' : 'Show password'
-                    }
-                  >
-                    <Text style={styles.visibilityToggleText}>
-                      {showPassword ? 'Hide' : 'Show'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {passwordError ? (
-                  <Text
-                    style={styles.errorText}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {passwordError}
-                  </Text>
-                ) : null}
-              </View>
-
-              {/* Submit Button */}
-              <TouchableOpacity
-                style={[
-                  components.button.base,
-                  components.button.primary,
-                  styles.loginButton,
-                  isSubmitting && styles.buttonDisabled,
-                ]}
+              <AppButton
+                title="Log In"
                 onPress={handleSubmit}
-                disabled={isSubmitting}
-                activeOpacity={tokens.opacity.pressed}
-                accessibilityRole="button"
-                accessibilityLabel="Log in"
-                accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.primary.contrast}
-                  />
-                ) : (
-                  <Text style={styles.loginButtonText}>Log In</Text>
-                )}
-              </TouchableOpacity>
+                loading={isSubmitting}
+                style={styles.loginButton}
+              />
             </View>
 
             {/* Register Navigation Link */}
@@ -475,67 +363,13 @@ const styles = StyleSheet.create({
     color: colors.status.error.text,
     fontWeight: typography.weights.medium,
   },
-  fieldGroup: {
-    gap: spacing.xs + 2,
-  },
-  labelRow: {
-    ...components.rowBetween,
-  },
-  label: {
-    ...typography.styles.label,
-    color: colors.text.primary,
-  },
   forgotLink: {
     ...typography.styles.bodySmall,
     color: colors.text.link,
     fontWeight: typography.weights.medium,
   },
-  inputText: {
-    ...components.input.text,
-    paddingVertical: spacing.md,
-  },
-  passwordContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: spacing.sm,
-  },
-  passwordInput: {
-    flex: 1,
-    paddingRight: spacing.sm,
-  },
-  visibilityToggle: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primary.soft,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  visibilityToggleText: {
-    ...typography.styles.caption,
-    fontWeight: typography.weights.semibold,
-    color: colors.primary.dark,
-  },
-  errorText: {
-    ...typography.styles.caption,
-    color: colors.status.error.text,
-    fontWeight: typography.weights.medium,
-    marginTop: 2,
-  },
-
-  // Action Button
   loginButton: {
-    width: '100%',
-    minHeight: 52,
-    borderRadius: radius.lg,
     marginTop: spacing.xs,
-  },
-  buttonDisabled: {
-    opacity: tokens.opacity.disabled,
-  },
-  loginButtonText: {
-    ...typography.styles.button,
-    color: colors.primary.contrast,
   },
 
   // Footer
