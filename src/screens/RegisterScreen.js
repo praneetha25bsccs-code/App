@@ -26,13 +26,17 @@ import {
   typography,
 } from '../theme/theme';
 import {
+  getPasswordStrength,
   MIN_PASSWORD_LENGTH,
-  validateConfirmPassword,
-  validateEmail,
-  validateName,
-  validatePassword,
-  validatePhone,
+  validateRegisterForm,
 } from '../utils/validation';
+
+const STRENGTH_COLORS = {
+  1: colors.status.error.main,
+  2: colors.status.warning.main,
+  3: colors.accent.slate,
+  4: colors.status.success.main,
+};
 
 /**
  * Compact geometric MovingMate mark for auth headers.
@@ -51,8 +55,8 @@ function BrandMark() {
 /**
  * RegisterScreen
  *
- * Keyboard-friendly registration screen reusing shared AppInput and AppButton
- * components for name, email, phone, password, and confirm-password fields.
+ * Keyboard-friendly registration screen reusing shared AppInput, AppButton,
+ * and reusable authentication validation utilities with live inline errors.
  */
 export default function RegisterScreen({
   onRegister = () => {},
@@ -80,13 +84,17 @@ export default function RegisterScreen({
   const passwordRef = useRef(null);
   const confirmPasswordRef = useRef(null);
 
+  const formValues = { name, email, phone, password, confirmPassword };
+  const validation = validateRegisterForm(formValues);
+  const strength = getPasswordStrength(password);
+
   const errors = {
-    name: touched.name ? validateName(name) : '',
-    email: touched.email ? validateEmail(email) : '',
-    phone: touched.phone ? validatePhone(phone) : '',
-    password: touched.password ? validatePassword(password) : '',
+    name: touched.name ? validation.errors.name : '',
+    email: touched.email ? validation.errors.email : '',
+    phone: touched.phone ? validation.errors.phone : '',
+    password: touched.password ? validation.errors.password : '',
     confirmPassword: touched.confirmPassword
-      ? validateConfirmPassword(confirmPassword, password)
+      ? validation.errors.confirmPassword
       : '',
   };
 
@@ -109,20 +117,17 @@ export default function RegisterScreen({
       confirmPassword: true,
     });
 
-    const validationResults = [
-      { error: validateName(name), ref: nameRef },
-      { error: validateEmail(email), ref: emailRef },
-      { error: validatePhone(phone), ref: phoneRef },
-      { error: validatePassword(password), ref: passwordRef },
-      {
-        error: validateConfirmPassword(confirmPassword, password),
-        ref: confirmPasswordRef,
-      },
-    ];
-
-    const firstInvalid = validationResults.find((item) => Boolean(item.error));
-    if (firstInvalid) {
-      firstInvalid.ref.current?.focus();
+    const result = validateRegisterForm(formValues);
+    if (!result.isValid) {
+      setFormError('Please fix the highlighted fields to create your account.');
+      const fieldRefs = {
+        name: nameRef,
+        email: emailRef,
+        phone: phoneRef,
+        password: passwordRef,
+        confirmPassword: confirmPasswordRef,
+      };
+      fieldRefs[result.firstErrorField]?.current?.focus();
       return;
     }
 
@@ -136,7 +141,8 @@ export default function RegisterScreen({
       });
     } catch (err) {
       setFormError(
-        err?.message || 'Unable to create your account right now. Please try again.'
+        err?.message ||
+          'Unable to create your account right now. Please try again.'
       );
     } finally {
       setIsSubmitting(false);
@@ -271,29 +277,63 @@ export default function RegisterScreen({
                 editable={!isSubmitting}
               />
 
-              <AppInput
-                ref={passwordRef}
-                label="Password"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  clearFormError();
-                }}
-                onBlur={() => markTouched('password')}
-                placeholder="Create a password"
-                helperText={`Use at least ${MIN_PASSWORD_LENGTH} characters.`}
-                secureTextEntry
-                showPasswordToggle
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="password-new"
-                textContentType="newPassword"
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                error={errors.password}
-                editable={!isSubmitting}
-              />
+              <View style={styles.passwordSection}>
+                <AppInput
+                  ref={passwordRef}
+                  label="Password"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    clearFormError();
+                  }}
+                  onBlur={() => markTouched('password')}
+                  placeholder="Create a password"
+                  helperText={`Use at least ${MIN_PASSWORD_LENGTH} characters with a letter and a number.`}
+                  secureTextEntry
+                  showPasswordToggle
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="password-new"
+                  textContentType="newPassword"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                  error={errors.password}
+                  editable={!isSubmitting}
+                />
+
+                {password.length > 0 ? (
+                  <View style={styles.strengthRow} accessibilityLiveRegion="polite">
+                    <View style={styles.strengthTrack}>
+                      {[1, 2, 3, 4].map((step) => (
+                        <View
+                          key={step}
+                          style={[
+                            styles.strengthSegment,
+                            step <= strength.score && {
+                              backgroundColor:
+                                STRENGTH_COLORS[strength.score] ||
+                                colors.primary.main,
+                            },
+                          ]}
+                        />
+                      ))}
+                    </View>
+                    <Text
+                      style={[
+                        styles.strengthLabel,
+                        {
+                          color:
+                            STRENGTH_COLORS[strength.score] ||
+                            colors.text.tertiary,
+                        },
+                      ]}
+                    >
+                      {strength.label}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
 
               <AppInput
                 ref={confirmPasswordRef}
@@ -461,6 +501,31 @@ const styles = StyleSheet.create({
     ...typography.styles.bodySmall,
     color: colors.status.error.text,
     fontWeight: typography.weights.medium,
+  },
+  passwordSection: {
+    gap: spacing.xs + 2,
+  },
+  strengthRow: {
+    ...components.row,
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  strengthTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  strengthSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.background.muted,
+  },
+  strengthLabel: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    minWidth: 44,
+    textAlign: 'right',
   },
   submitButton: {
     marginTop: spacing.xs,

@@ -25,7 +25,7 @@ import {
   tokens,
   typography,
 } from '../theme/theme';
-import { validateEmail, validatePassword } from '../utils/validation';
+import { validateLoginForm } from '../utils/validation';
 
 /**
  * Compact geometric MovingMate mark for auth headers.
@@ -44,8 +44,8 @@ function BrandMark() {
 /**
  * LoginScreen
  *
- * Keyboard-friendly sign-in screen reusing shared AppInput and AppButton
- * components with email/password validation and register navigation link.
+ * Keyboard-friendly sign-in screen reusing shared AppInput, AppButton,
+ * and reusable authentication validation utilities.
  */
 export default function LoginScreen({
   onLogin = () => {},
@@ -59,11 +59,12 @@ export default function LoginScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const passwordInputRef = useRef(null);
   const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
 
-  const emailError = touched.email ? validateEmail(email) : '';
-  const passwordError = touched.password ? validatePassword(password) : '';
+  const validation = validateLoginForm({ email, password });
+  const emailError = touched.email ? validation.errors.email : '';
+  const passwordError = touched.password ? validation.errors.password : '';
 
   const clearFormError = () => {
     if (formError) setFormError('');
@@ -74,12 +75,14 @@ export default function LoginScreen({
     setFormError('');
     setTouched({ email: true, password: true });
 
-    if (validateEmail(email)) {
-      emailInputRef.current?.focus();
-      return;
-    }
-    if (validatePassword(password)) {
-      passwordInputRef.current?.focus();
+    const result = validateLoginForm({ email, password });
+    if (!result.isValid) {
+      setFormError('Please fix the highlighted fields to continue.');
+      const fieldRefs = {
+        email: emailInputRef,
+        password: passwordInputRef,
+      };
+      fieldRefs[result.firstErrorField]?.current?.focus();
       return;
     }
 
