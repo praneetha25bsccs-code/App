@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,44 +17,67 @@ import {
 
 const AuthContext = createContext(null);
 
+export const AUTH_STATUS = {
+  CHECKING: 'checking',
+  AUTHENTICATED: 'authenticated',
+  UNAUTHENTICATED: 'unauthenticated',
+};
+
 /**
  * AuthProvider
  *
- * Local authentication provider backed by AsyncStorage.
- * Persists registered user accounts and active login sessions, restores
- * sessions on launch, and surfaces clear errors for duplicate emails
- * and incorrect passwords.
+ * Persistent local authentication provider backed by AsyncStorage.
+ * Automatically restores saved sessions on app launch, tracks explicit
+ * authStatus ('checking' | 'authenticated' | 'unauthenticated'), and
+ * exposes register, login, logout, and refreshSession helpers.
  */
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, minSplashMs = 0 }) {
   const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [authStatus, setAuthStatus] = useState(AUTH_STATUS.CHECKING);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    let isMounted = true;
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
-    async function hydrateSession() {
-      try {
-        const restoredUser = await restoreLocalSession(AsyncStorage);
-        if (isMounted) {
-          setUser(restoredUser);
-        }
-      } catch {
-        if (isMounted) {
-          setUser(null);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+  const refreshSession = useCallback(async () => {
+    if (isMountedRef.current) {
+      setAuthStatus(AUTH_STATUS.CHECKING);
+    }
+
+    const startTime = Date.now();
+    let restoredUser = null;
+
+    try {
+      restoredUser = await restoreLocalSession(AsyncStorage);
+    } catch {
+      restoredUser = null;
+    }
+
+    if (minSplashMs > 0) {
+      const elapsed = Date.now() - startTime;
+      const remaining = minSplashMs - elapsed;
+      if (remaining > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remaining));
       }
     }
 
-    hydrateSession();
+    if (isMountedRef.current) {
+      setUser(restoredUser);
+      setAuthStatus(
+        restoredUser ? AUTH_STATUS.AUTHENTICATED : AUTH_STATUS.UNAUTHENTICATED
+      );
+    }
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    return restoredUser;
+  }, [minSplashMs]);
+
+  useEffect(() => {
+    refreshSession();
+  }, [refreshSession]);
 
   const register = useCallback(async ({ name, email, phone, password }) => {
     const newUser = await registerLocalUser(AsyncStorage, {
@@ -62,7 +86,10 @@ export function AuthProvider({ children }) {
       phone,
       password,
     });
-    setUser(newUser);
+    if (isMountedRef.current) {
+      setUser(newUser);
+      setAuthStatus(AUTH_STATUS.AUTHENTICATED);
+    }
     return newUser;
   }, []);
 
@@ -71,28 +98,36 @@ export function AuthProvider({ children }) {
       email,
       password,
     });
-    setUser(authenticatedUser);
+    if (isMountedRef.current) {
+      setUser(authenticatedUser);
+      setAuthStatus(AUTH_STATUS.AUTHENTICATED);
+    }
     return authenticatedUser;
   }, []);
 
   const logout = useCallback(async () => {
     await clearLocalSession(AsyncStorage);
-    setUser(null);
+    if (isMountedRef.current) {
+      setUser(null);
+      setAuthStatus(AUTH_STATUS.UNAUTHENTICATED);
+    }
   }, []);
 
   const value = useMemo(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
-      isLoading,
+      authStatus,
+      isLoading: authStatus === AUTH_STATUS.CHECKING,
+      isAuthenticated: authStatus === AUTH_STATUS.AUTHENTICATED && Boolean(user),
       register,
       login,
       logout,
+      refreshSession,
       // Compatibility aliases
       signIn: login,
       signOut: logout,
     }),
-    [user, isLoading, register, login, logout]
+    [user, authStatus, register, login, logout, refreshSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
