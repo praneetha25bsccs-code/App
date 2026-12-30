@@ -92,3 +92,18 @@ export {
   VALID_UTILITY_TYPES,
   validateUtilityTransferInput,
 } from './utilityTransfer.js';
+export {
+  createMovingDayTask,
+  DEFAULT_MOVING_MEMBERS,
+  generateMovingDayTaskId,
+  getMovingDaySummary,
+  isValidMovingDayTask,
+  MOVING_DAY_CATEGORIES,
+  MOVING_DAY_CATEGORY_META,
+  SAMPLE_MOVING_DAY_TASKS,
+  sortMovingDayTasks,
+  toggleMovingDayTaskComplete,
+  updateMovingDayTask,
+  VALID_MOVING_DAY_CATEGORIES,
+  validateMovingDayTaskInput,
+} from './movingDayTask.js';

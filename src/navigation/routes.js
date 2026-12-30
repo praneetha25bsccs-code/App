@@ -15,6 +15,7 @@ export const ROUTES = {
   BOX_LABELS: 'BoxLabels',
   ADDRESS_CHANGE: 'AddressChange',
   UTILITIES: 'Utilities',
+  MOVING_DAY: 'MovingDay',
   HOME: 'Home',
 };
 

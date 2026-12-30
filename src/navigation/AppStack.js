@@ -7,6 +7,7 @@ import PackingScreen from '../screens/PackingScreen';
 import BoxLabelsScreen from '../screens/BoxLabelsScreen';
 import AddressChangeScreen from '../screens/AddressChangeScreen';
 import UtilitiesScreen from '../screens/UtilitiesScreen';
+import MovingDayScreen from '../screens/MovingDayScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -87,6 +88,14 @@ export default function AppStack() {
         component={UtilitiesScreen}
         options={{
           title: 'Utilities',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.MOVING_DAY}
+        component={MovingDayScreen}
+        options={{
+          title: 'Moving Day',
           headerShown: false,
         }}
       />

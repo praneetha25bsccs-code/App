@@ -10,6 +10,7 @@ export {
   QuickActionCard,
   StatCard,
 } from './DashboardCard';
+export { default as MovingDayTaskCard } from './MovingDayTaskCard';
 export { default as PackingItemCard } from './PackingItemCard';
 export { default as TimelineTaskCard } from './TimelineTaskCard';
 export { default as UtilityTransferCard } from './UtilityTransferCard';

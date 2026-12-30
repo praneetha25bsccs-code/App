@@ -369,6 +369,16 @@ export default function DashboardScreen({
             onPress={() => navigation?.navigate?.('Utilities')}
             accessibilityLabel="Open utility transfers screen"
           />
+
+          <DashboardCard
+            variant="primary"
+            overline="DAY-OF RUNSHEET"
+            title="Moving-day checklist"
+            subtitle="Coordinate loading, transport, movers, keys, cleaning, and final inspection."
+            rightElement={<Text style={styles.utilityArrow}>→</Text>}
+            onPress={() => navigation?.navigate?.('MovingDay')}
+            accessibilityLabel="Open moving-day checklist screen"
+          />
         </View>
 
         {/* Calm Moving Tip Card */}
