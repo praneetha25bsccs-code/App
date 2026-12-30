@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import DashboardScreen from '../screens/DashboardScreen';
+import TimelineScreen from '../screens/TimelineScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -32,6 +33,14 @@ export default function AppStack() {
         component={DashboardScreen}
         options={{
           title: 'Dashboard',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.TIMELINE}
+        component={TimelineScreen}
+        options={{
+          title: 'Timeline',
           headerShown: false,
         }}
       />

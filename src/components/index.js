@@ -7,3 +7,4 @@ export {
   QuickActionCard,
   StatCard,
 } from './DashboardCard';
+export { default as TimelineTaskCard } from './TimelineTaskCard';

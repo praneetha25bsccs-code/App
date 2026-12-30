@@ -125,7 +125,10 @@ const DATE_PRESETS = [
  * moving-date countdown card, interactive relocation progress tracker,
  * reusable quick-action & stat cards, and logout confirmation.
  */
-export default function DashboardScreen({ onQuickAction = null }) {
+export default function DashboardScreen({
+  navigation = null,
+  onQuickAction = null,
+}) {
   const { user, logout } = useAuth();
 
   const [moveDate, setMoveDate] = useState(() => getDefaultMoveDate(18));
@@ -156,6 +159,11 @@ export default function DashboardScreen({ onQuickAction = null }) {
   const handleQuickActionPress = (action) => {
     if (onQuickAction) {
       onQuickAction(action.key, action);
+      return;
+    }
+
+    if (action.key === 'schedule' && navigation?.navigate) {
+      navigation.navigate('Timeline');
       return;
     }
 
