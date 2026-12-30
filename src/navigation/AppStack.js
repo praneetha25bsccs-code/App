@@ -9,6 +9,7 @@ import AddressChangeScreen from '../screens/AddressChangeScreen';
 import UtilitiesScreen from '../screens/UtilitiesScreen';
 import MovingDayScreen from '../screens/MovingDayScreen';
 import HouseholdScreen from '../screens/HouseholdScreen';
+import RemindersScreen from '../screens/RemindersScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -105,6 +106,14 @@ export default function AppStack() {
         component={HouseholdScreen}
         options={{
           title: 'Household & Helpers',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.REMINDERS}
+        component={RemindersScreen}
+        options={{
+          title: 'Reminders & Alerts',
           headerShown: false,
         }}
       />

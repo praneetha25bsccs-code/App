@@ -389,6 +389,16 @@ export default function DashboardScreen({
             onPress={() => navigation?.navigate?.('Household')}
             accessibilityLabel="Open family and helper sharing screen"
           />
+
+          <DashboardCard
+            variant="warm"
+            overline="ALERTS & SCHEDULING"
+            title="Reminders & notifications"
+            subtitle="Manage local alerts for deadlines, address changes, utilities, and moving day."
+            rightElement={<Text style={styles.utilityArrow}>→</Text>}
+            onPress={() => navigation?.navigate?.('Reminders')}
+            accessibilityLabel="Open reminders and notifications screen"
+          />
         </View>
 
         {/* Calm Moving Tip Card */}
