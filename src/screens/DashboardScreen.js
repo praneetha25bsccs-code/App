@@ -129,6 +129,16 @@ export default function DashboardScreen({
       return;
     }
 
+    if (action.key === 'packing' && navigation?.navigate) {
+      navigation.navigate('Packing', { groupBy: 'room' });
+      return;
+    }
+
+    if (action.key === 'boxes' && navigation?.navigate) {
+      navigation.navigate('Packing', { groupBy: 'box' });
+      return;
+    }
+
     Alert.alert(
       action.title,
       `${action.title} will be connected in an upcoming step.`

@@ -21,3 +21,17 @@ export {
   createSampleMovingTasks,
   SAMPLE_MOVING_TASKS,
 } from './sampleTasks.js';
+export {
+  createPackingItem,
+  generatePackingItemId,
+  getPackingSummary,
+  groupPackingItemsByBox,
+  groupPackingItemsByRoom,
+  isValidPackingItem,
+  PACKING_ROOM_META,
+  PACKING_ROOMS,
+  SAMPLE_PACKING_ITEMS,
+  togglePackingItemPacked,
+  VALID_PACKING_ROOMS,
+  validatePackingItemInput,
+} from './packingItem.js';

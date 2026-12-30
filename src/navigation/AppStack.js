@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import DashboardScreen from '../screens/DashboardScreen';
 import TimelineScreen from '../screens/TimelineScreen';
 import AddTaskScreen from '../screens/AddTaskScreen';
+import PackingScreen from '../screens/PackingScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -52,6 +53,14 @@ export default function AppStack() {
           title: 'Add Task',
           headerShown: false,
           animation: 'slide_from_bottom',
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.PACKING}
+        component={PackingScreen}
+        options={{
+          title: 'Packing Inventory',
+          headerShown: false,
         }}
       />
     </Stack.Navigator>

@@ -11,6 +11,7 @@ export const ROUTES = {
   DASHBOARD: 'Dashboard',
   TIMELINE: 'Timeline',
   ADD_TASK: 'AddTask',
+  PACKING: 'Packing',
   HOME: 'Home',
 };
 
