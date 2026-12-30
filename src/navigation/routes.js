@@ -16,6 +16,7 @@ export const ROUTES = {
   ADDRESS_CHANGE: 'AddressChange',
   UTILITIES: 'Utilities',
   MOVING_DAY: 'MovingDay',
+  HOUSEHOLD: 'Household',
   HOME: 'Home',
 };
 

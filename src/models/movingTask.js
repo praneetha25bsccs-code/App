@@ -203,6 +203,14 @@ export function createMovingTask(input = {}) {
     category: input.category ?? TASK_CATEGORIES.PRE_MOVE,
     priority: input.priority ?? TASK_PRIORITIES.MEDIUM,
     dueDate: input.dueDate.trim(),
+    assignedMemberId:
+      typeof input.assignedMemberId === 'string' && input.assignedMemberId.trim()
+        ? input.assignedMemberId.trim()
+        : null,
+    assignedTo:
+      typeof input.assignedTo === 'string' && input.assignedTo.trim()
+        ? input.assignedTo.trim()
+        : '',
     isCompleted,
     completedAt,
     createdAt,

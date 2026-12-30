@@ -379,6 +379,16 @@ export default function DashboardScreen({
             onPress={() => navigation?.navigate?.('MovingDay')}
             accessibilityLabel="Open moving-day checklist screen"
           />
+
+          <DashboardCard
+            variant="outlined"
+            overline="FAMILY & HELPERS"
+            title="Share responsibilities"
+            subtitle="Add helpers, assign moving tasks, and track everyone’s completion status."
+            rightElement={<Text style={styles.utilityArrow}>→</Text>}
+            onPress={() => navigation?.navigate?.('Household')}
+            accessibilityLabel="Open family and helper sharing screen"
+          />
         </View>
 
         {/* Calm Moving Tip Card */}

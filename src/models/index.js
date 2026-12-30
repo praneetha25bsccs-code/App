@@ -107,3 +107,19 @@ export {
   VALID_MOVING_DAY_CATEGORIES,
   validateMovingDayTaskInput,
 } from './movingDayTask.js';
+export {
+  createHouseholdMember,
+  formatMemberShareText,
+  generateMemberId,
+  getHouseholdSharingSummary,
+  getMemberAssignedTasks,
+  getMemberInitials,
+  getMemberResponsibilities,
+  isValidHouseholdMember,
+  MEMBER_ROLE_META,
+  MEMBER_ROLES,
+  SAMPLE_HOUSEHOLD_MEMBERS,
+  updateHouseholdMember,
+  VALID_MEMBER_ROLES,
+  validateHouseholdMemberInput,
+} from './householdMember.js';
