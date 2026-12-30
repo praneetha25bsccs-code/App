@@ -18,6 +18,7 @@ export const ROUTES = {
   MOVING_DAY: 'MovingDay',
   HOUSEHOLD: 'Household',
   REMINDERS: 'Reminders',
+  REPORTS: 'Reports',
   HOME: 'Home',
 };
 

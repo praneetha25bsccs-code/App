@@ -399,6 +399,16 @@ export default function DashboardScreen({
             onPress={() => navigation?.navigate?.('Reminders')}
             accessibilityLabel="Open reminders and notifications screen"
           />
+
+          <DashboardCard
+            variant="elevated"
+            overline="SUMMARY & SEARCH"
+            title="Relocation report"
+            subtitle="View overall progress, packing status, pending transfers, and upcoming deadlines."
+            rightElement={<Text style={styles.utilityArrow}>→</Text>}
+            onPress={() => navigation?.navigate?.('Reports')}
+            accessibilityLabel="Open relocation summary report screen"
+          />
         </View>
 
         {/* Calm Moving Tip Card */}
