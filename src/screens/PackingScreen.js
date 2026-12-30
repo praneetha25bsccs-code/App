@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   SafeAreaView,
@@ -19,15 +21,12 @@ import {
   PackingItemCard,
   ProgressBar,
 } from '../components';
+import { usePacking } from '../context/PackingContext';
 import {
-  createPackingItem,
-  getPackingSummary,
   groupPackingItemsByBox,
   groupPackingItemsByRoom,
   PACKING_ROOM_META,
   PACKING_ROOMS,
-  SAMPLE_PACKING_ITEMS,
-  togglePackingItemPacked,
   VALID_PACKING_ROOMS,
   validatePackingItemInput,
 } from '../models';
@@ -51,28 +50,41 @@ const GROUP_MODES = {
 /**
  * PackingScreen
  *
- * Organized packing inventory displaying item name, quantity, room,
- * box number, fragile status, and packed status in grouped sections
- * (by Room or by Box), with filters and an Add Item modal.
+ * Persisted packing inventory connected to PackingContext with add, edit,
+ * delete, and mark-packed actions, grouped by Room or Box, and combined
+ * packing completion progress.
  */
 export default function PackingScreen({
   navigation = null,
   route = null,
-  initialItems = SAMPLE_PACKING_ITEMS,
   onBack = null,
 }) {
+  const {
+    items,
+    itemSummary,
+    boxSummary,
+    overallProgress,
+    isLoading,
+    storageError,
+    clearStorageError,
+    addItem,
+    updateItem,
+    deleteItem,
+    toggleItemPacked,
+  } = usePacking();
+
   const initialGroupBy =
     route?.params?.groupBy === GROUP_MODES.BOX
       ? GROUP_MODES.BOX
       : GROUP_MODES.ROOM;
 
-  const [items, setItems] = useState(initialItems);
   const [groupBy, setGroupBy] = useState(initialGroupBy);
   const [selectedRoom, setSelectedRoom] = useState('all');
   const [fragileOnly, setFragileOnly] = useState(false);
 
-  // Add Item Modal State
-  const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  // Add / Edit Item Modal State
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
   const [draftName, setDraftName] = useState('');
   const [draftQuantity, setDraftQuantity] = useState('1');
   const [draftRoom, setDraftRoom] = useState(PACKING_ROOMS.LIVING_ROOM);
@@ -80,8 +92,6 @@ export default function PackingScreen({
   const [draftFragile, setDraftFragile] = useState(false);
   const [draftPacked, setDraftPacked] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-
-  const summary = useMemo(() => getPackingSummary(items), [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -97,14 +107,6 @@ export default function PackingScreen({
       : groupPackingItemsByRoom(filteredItems);
   }, [filteredItems, groupBy]);
 
-  const handleTogglePacked = (itemId) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === itemId ? togglePackingItemPacked(item) : item
-      )
-    );
-  };
-
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -116,6 +118,7 @@ export default function PackingScreen({
   };
 
   const openAddModal = () => {
+    setEditingItem(null);
     setDraftName('');
     setDraftQuantity('1');
     setDraftRoom(selectedRoom === 'all' ? PACKING_ROOMS.LIVING_ROOM : selectedRoom);
@@ -123,7 +126,19 @@ export default function PackingScreen({
     setDraftFragile(false);
     setDraftPacked(false);
     setFormErrors({});
-    setIsAddModalVisible(true);
+    setIsModalVisible(true);
+  };
+
+  const openEditModal = (item) => {
+    setEditingItem(item);
+    setDraftName(item.name);
+    setDraftQuantity(String(item.quantity));
+    setDraftRoom(item.room);
+    setDraftBoxNumber(item.boxNumber || '');
+    setDraftFragile(Boolean(item.isFragile));
+    setDraftPacked(Boolean(item.isPacked));
+    setFormErrors({});
+    setIsModalVisible(true);
   };
 
   const adjustQuantity = (delta) => {
@@ -150,20 +165,65 @@ export default function PackingScreen({
       return;
     }
 
-    const newItem = createPackingItem({
+    const payload = {
       name: draftName,
       quantity: parsedQty,
       room: draftRoom,
       boxNumber: draftBoxNumber,
       isFragile: draftFragile,
       isPacked: draftPacked,
-    });
+    };
 
-    setItems((prev) => [newItem, ...prev]);
-    setIsAddModalVisible(false);
+    try {
+      if (editingItem) {
+        updateItem(editingItem.id, payload);
+      } else {
+        addItem(payload);
+      }
+      setIsModalVisible(false);
+      setEditingItem(null);
+    } catch (err) {
+      setFormErrors({ name: err?.message || 'Unable to save item.' });
+    }
+  };
+
+  const handleConfirmDelete = (item) => {
+    Alert.alert(
+      'Delete item?',
+      `Remove "${item.name}" from your packing inventory?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteItem(item.id);
+            if (editingItem?.id === item.id) {
+              setIsModalVisible(false);
+              setEditingItem(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const canShowBack = Boolean(onBack || navigation?.canGoBack?.());
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={components.screen}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={colors.background.canvas}
+        />
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={colors.primary.main} />
+          <Text style={styles.loadingText}>Loading your packing inventory…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const renderHeader = () => (
     <View style={styles.listHeader}>
@@ -202,59 +262,73 @@ export default function PackingScreen({
         <Text style={styles.overline}>PACKING INVENTORY</Text>
         <Text style={styles.title}>Boxes & belongings</Text>
         <Text style={styles.subtitle}>
-          Keep track of every box, room, quantity, and fragile item in one calm
-          checklist.
+          Add, edit, organize, and check off every item and box locally.
         </Text>
       </View>
 
-      {/* Summary Progress Card */}
+      {/* Non-blocking Storage Notice */}
+      {storageError ? (
+        <View style={styles.storageBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.storageBannerText}>{storageError}</Text>
+          <TouchableOpacity
+            onPress={clearStorageError}
+            hitSlop={tokens.hitSlop.sm}
+          >
+            <Text style={styles.storageDismissText}>Dismiss</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Combined Packing Completion Progress Card */}
       <DashboardCard
         variant="elevated"
-        overline="PACKING PROGRESS"
-        title={`${summary.packedItems} of ${summary.totalItems} items packed`}
-        subtitle={`${summary.totalUnits} total units across ${summary.assignedBoxes} labeled boxes`}
+        overline="PACKING COMPLETION"
+        title={`${overallProgress.percentage}% packed overall`}
+        subtitle={`${itemSummary.packedItems}/${itemSummary.totalItems} items · ${boxSummary.packedBoxes}/${boxSummary.totalBoxes} boxes packed`}
         rightElement={
           <View style={styles.percentPill}>
-            <Text style={styles.percentPillText}>{summary.percentage}%</Text>
+            <Text style={styles.percentPillText}>
+              {overallProgress.percentage}%
+            </Text>
           </View>
         }
       >
         <ProgressBar
-          progress={summary.percentage}
+          progress={overallProgress.percentage}
           height={10}
           fillColor={
-            summary.percentage === 100
+            overallProgress.percentage === 100
               ? colors.status.success.main
               : colors.primary.main
           }
-          accessibilityLabel={`Packing progress ${summary.percentage} percent`}
+          accessibilityLabel={`Overall packing completion ${overallProgress.percentage} percent`}
         />
 
         <View style={styles.statsStrip}>
           <View style={[styles.miniStat, { backgroundColor: colors.primary.soft }]}>
             <Text style={[styles.miniStatValue, { color: colors.primary.dark }]}>
-              {summary.assignedBoxes}
+              {itemSummary.packedItems}/{itemSummary.totalItems}
             </Text>
             <Text style={[styles.miniStatLabel, { color: colors.primary.dark }]}>
+              Items
+            </Text>
+          </View>
+
+          <View style={[styles.miniStat, { backgroundColor: colors.accent.slateSoft }]}>
+            <Text style={[styles.miniStatValue, { color: colors.status.info.text }]}>
+              {boxSummary.packedBoxes}/{boxSummary.totalBoxes}
+            </Text>
+            <Text style={[styles.miniStatLabel, { color: colors.status.info.text }]}>
               Boxes
             </Text>
           </View>
 
           <View style={[styles.miniStat, { backgroundColor: colors.categories.fragile.bg }]}>
             <Text style={[styles.miniStatValue, { color: colors.categories.fragile.text }]}>
-              {summary.fragileCount}
+              {itemSummary.fragileCount}
             </Text>
             <Text style={[styles.miniStatLabel, { color: colors.categories.fragile.text }]}>
               Fragile
-            </Text>
-          </View>
-
-          <View style={[styles.miniStat, { backgroundColor: colors.secondary.soft }]}>
-            <Text style={[styles.miniStatValue, { color: colors.secondary.dark }]}>
-              {summary.remainingItems}
-            </Text>
-            <Text style={[styles.miniStatLabel, { color: colors.secondary.dark }]}>
-              To pack
             </Text>
           </View>
         </View>
@@ -270,8 +344,6 @@ export default function PackingScreen({
             ]}
             onPress={() => setGroupBy(GROUP_MODES.ROOM)}
             activeOpacity={tokens.opacity.pressed}
-            accessibilityRole="button"
-            accessibilityState={{ selected: groupBy === GROUP_MODES.ROOM }}
           >
             <Text
               style={[
@@ -290,8 +362,6 @@ export default function PackingScreen({
             ]}
             onPress={() => setGroupBy(GROUP_MODES.BOX)}
             activeOpacity={tokens.opacity.pressed}
-            accessibilityRole="button"
-            accessibilityState={{ selected: groupBy === GROUP_MODES.BOX }}
           >
             <Text
               style={[
@@ -311,9 +381,6 @@ export default function PackingScreen({
           ]}
           onPress={() => setFragileOnly((prev) => !prev)}
           activeOpacity={tokens.opacity.pressed}
-          accessibilityRole="button"
-          accessibilityState={{ selected: fragileOnly }}
-          accessibilityLabel="Toggle fragile items only filter"
         >
           <View style={styles.fragileFilterDot} />
           <Text
@@ -440,7 +507,9 @@ export default function PackingScreen({
         renderItem={({ item }) => (
           <PackingItemCard
             item={item}
-            onTogglePacked={handleTogglePacked}
+            onTogglePacked={toggleItemPacked}
+            onEdit={openEditModal}
+            onDelete={handleConfirmDelete}
           />
         )}
         renderSectionHeader={renderSectionHeader}
@@ -453,16 +522,16 @@ export default function PackingScreen({
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Add Inventory Item Modal */}
+      {/* Add / Edit Inventory Item Modal */}
       <Modal
-        visible={isAddModalVisible}
+        visible={isModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setIsAddModalVisible(false)}
+        onRequestClose={() => setIsModalVisible(false)}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setIsAddModalVisible(false)}
+          onPress={() => setIsModalVisible(false)}
         >
           <Pressable
             style={styles.modalSheet}
@@ -473,8 +542,12 @@ export default function PackingScreen({
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.modalContent}
             >
-              <Text style={styles.modalOverline}>NEW INVENTORY ITEM</Text>
-              <Text style={styles.modalTitle}>Add item to box</Text>
+              <Text style={styles.modalOverline}>
+                {editingItem ? 'EDIT INVENTORY ITEM' : 'NEW INVENTORY ITEM'}
+              </Text>
+              <Text style={styles.modalTitle}>
+                {editingItem ? 'Edit item' : 'Add item to box'}
+              </Text>
 
               <AppInput
                 label="Item name *"
@@ -589,9 +662,9 @@ export default function PackingScreen({
 
               <View style={styles.switchRow}>
                 <View style={styles.switchCopy}>
-                  <Text style={styles.fieldLabel}>Already packed</Text>
+                  <Text style={styles.fieldLabel}>Marked as packed</Text>
                   <Text style={styles.switchCaption}>
-                    Mark as packed inside its box
+                    Updates your overall packing completion progress
                   </Text>
                 </View>
                 <Switch
@@ -614,16 +687,25 @@ export default function PackingScreen({
                   title="Cancel"
                   variant="outline"
                   fullWidth={false}
-                  onPress={() => setIsAddModalVisible(false)}
+                  onPress={() => setIsModalVisible(false)}
                   style={styles.modalActionFlex}
                 />
                 <AppButton
-                  title="Save Item"
+                  title={editingItem ? 'Save Changes' : 'Save Item'}
                   fullWidth={false}
                   onPress={handleSaveItem}
                   style={styles.modalActionFlex}
                 />
               </View>
+
+              {editingItem ? (
+                <AppButton
+                  title="Delete Item"
+                  variant="ghost"
+                  onPress={() => handleConfirmDelete(editingItem)}
+                  textStyle={styles.deleteModalText}
+                />
+              ) : null}
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -633,6 +715,16 @@ export default function PackingScreen({
 }
 
 const styles = StyleSheet.create({
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  loadingText: {
+    ...typography.styles.bodySmall,
+    color: colors.text.secondary,
+  },
   listContent: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPaddingHorizontal,
@@ -645,6 +737,29 @@ const styles = StyleSheet.create({
   listHeader: {
     gap: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  storageBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: colors.status.warning.soft,
+    borderColor: colors.status.warning.border,
+    borderWidth: borderWidth.thin,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  storageBannerText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.medium,
+    flex: 1,
+  },
+  storageDismissText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.bold,
   },
 
   // Top Bar
@@ -878,7 +993,7 @@ const styles = StyleSheet.create({
     color: colors.primary.dark,
   },
 
-  // Add Item Modal
+  // Add/Edit Modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay.backdrop,
@@ -994,5 +1109,8 @@ const styles = StyleSheet.create({
   },
   modalActionFlex: {
     flex: 1,
+  },
+  deleteModalText: {
+    color: colors.status.error.text,
   },
 });

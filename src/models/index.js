@@ -32,6 +32,7 @@ export {
   PACKING_ROOMS,
   SAMPLE_PACKING_ITEMS,
   togglePackingItemPacked,
+  updatePackingItem,
   VALID_PACKING_ROOMS,
   validatePackingItemInput,
 } from './packingItem.js';
@@ -40,9 +41,12 @@ export {
   createMovingBox,
   formatPrintableLabelText,
   generateBoxId,
+  getBoxesSummary,
   isValidMovingBox,
   parseBoxContents,
   SAMPLE_MOVING_BOXES,
   searchBoxes,
+  toggleBoxPacked,
+  updateMovingBox,
   validateMovingBoxInput,
 } from './movingBox.js';

@@ -25,6 +25,8 @@ import {
 export default function BoxLabelCard({
   box,
   onPrintLabel,
+  onTogglePacked = null,
+  onEdit = null,
   onDelete = null,
 }) {
   const originMeta =
@@ -50,7 +52,14 @@ export default function BoxLabelCard({
           box.isFragile ? styles.headerFragile : styles.headerDefault,
         ]}
       >
-        <Text style={styles.boxId}>{box.id}</Text>
+        <View style={styles.headerIdGroup}>
+          <Text style={styles.boxId}>{box.id}</Text>
+          {box.isPacked ? (
+            <View style={styles.packedHeaderStamp}>
+              <Text style={styles.packedHeaderStampText}>✓ PACKED</Text>
+            </View>
+          ) : null}
+        </View>
         {box.isFragile ? (
           <View style={styles.fragileStamp}>
             <Text style={styles.fragileStampText}>FRAGILE</Text>
@@ -111,28 +120,70 @@ export default function BoxLabelCard({
 
       {/* Footer Actions */}
       <View style={styles.footer}>
-        <TouchableOpacity
-          style={styles.printButton}
-          onPress={() => onPrintLabel?.(box)}
-          activeOpacity={tokens.opacity.pressed}
-          accessibilityRole="button"
-          accessibilityLabel={`Preview printable label for ${box.id}`}
-        >
-          <Text style={styles.printButtonText}>Printable Label</Text>
-        </TouchableOpacity>
-
-        {onDelete ? (
+        <View style={styles.footerLeft}>
           <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={() => onDelete(box)}
-            hitSlop={tokens.hitSlop.sm}
+            style={styles.printButton}
+            onPress={() => onPrintLabel?.(box)}
             activeOpacity={tokens.opacity.pressed}
             accessibilityRole="button"
-            accessibilityLabel={`Delete ${box.id}`}
+            accessibilityLabel={`Preview printable label for ${box.id}`}
           >
-            <Text style={styles.deleteButtonText}>Delete</Text>
+            <Text style={styles.printButtonText}>Label</Text>
           </TouchableOpacity>
-        ) : null}
+
+          {onTogglePacked ? (
+            <TouchableOpacity
+              style={[
+                styles.packToggleButton,
+                box.isPacked && styles.packToggleButtonActive,
+              ]}
+              onPress={() => onTogglePacked(box.id)}
+              activeOpacity={tokens.opacity.pressed}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: Boolean(box.isPacked) }}
+              accessibilityLabel={`Mark ${box.id} as ${
+                box.isPacked ? 'unpacked' : 'packed'
+              }`}
+            >
+              <Text
+                style={[
+                  styles.packToggleText,
+                  box.isPacked && styles.packToggleTextActive,
+                ]}
+              >
+                {box.isPacked ? '✓ Packed' : 'Mark packed'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.footerRight}>
+          {onEdit ? (
+            <TouchableOpacity
+              style={styles.inlineActionButton}
+              onPress={() => onEdit(box)}
+              hitSlop={tokens.hitSlop.sm}
+              activeOpacity={tokens.opacity.pressed}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${box.id}`}
+            >
+              <Text style={styles.editButtonText}>Edit</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {onDelete ? (
+            <TouchableOpacity
+              style={styles.inlineActionButton}
+              onPress={() => onDelete(box)}
+              hitSlop={tokens.hitSlop.sm}
+              activeOpacity={tokens.opacity.pressed}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${box.id}`}
+            >
+              <Text style={styles.deleteButtonText}>Delete</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -166,6 +217,23 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.extrabold,
     color: colors.text.inverse,
     letterSpacing: 0.8,
+  },
+  headerIdGroup: {
+    ...components.row,
+    gap: spacing.sm,
+  },
+  packedHeaderStamp: {
+    backgroundColor: colors.status.success.soft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.xs,
+  },
+  packedHeaderStampText: {
+    ...typography.styles.caption,
+    fontSize: 10,
+    fontWeight: typography.weights.extrabold,
+    color: colors.status.success.text,
+    letterSpacing: 0.6,
   },
   fragileStamp: {
     backgroundColor: colors.text.inverse,
@@ -272,11 +340,21 @@ const styles = StyleSheet.create({
   // Footer
   footer: {
     ...components.rowBetween,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm + 2,
     borderTopWidth: borderWidth.thin,
     borderTopColor: colors.border.subtle,
     backgroundColor: colors.background.elevated,
+  },
+  footerLeft: {
+    ...components.row,
+    gap: spacing.sm,
+  },
+  footerRight: {
+    ...components.row,
+    gap: spacing.md,
   },
   printButton: {
     paddingHorizontal: spacing.md,
@@ -291,9 +369,34 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     color: colors.primary.dark,
   },
-  deleteButton: {
-    paddingHorizontal: spacing.sm,
+  packToggleButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.background.surface,
+    borderWidth: borderWidth.thin,
+    borderColor: colors.border.default,
+  },
+  packToggleButtonActive: {
+    backgroundColor: colors.status.success.soft,
+    borderColor: colors.status.success.main,
+  },
+  packToggleText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.text.secondary,
+  },
+  packToggleTextActive: {
+    color: colors.status.success.text,
+  },
+  inlineActionButton: {
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
+  },
+  editButtonText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary.main,
   },
   deleteButtonText: {
     ...typography.styles.caption,

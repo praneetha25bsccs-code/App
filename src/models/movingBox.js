@@ -1,3 +1,4 @@
+import { clampPercentage } from '../utils/dashboardHelpers.js';
 import { PACKING_ROOM_META, PACKING_ROOMS, VALID_PACKING_ROOMS } from './packingItem.js';
 
 /**
@@ -99,10 +100,19 @@ export function createMovingBox(input = {}, existingBoxes = []) {
   }
 
   const nowISO = new Date().toISOString();
+  const isPacked = Boolean(input.isPacked);
   const id =
     typeof input.id === 'string' && input.id.trim()
       ? input.id.trim().toUpperCase()
       : generateBoxId(originRoom, existingBoxes);
+  const createdAt =
+    typeof input.createdAt === 'string' && !Number.isNaN(Date.parse(input.createdAt))
+      ? input.createdAt
+      : nowISO;
+  const updatedAt =
+    typeof input.updatedAt === 'string' && !Number.isNaN(Date.parse(input.updatedAt))
+      ? input.updatedAt
+      : createdAt;
 
   return {
     id,
@@ -110,9 +120,79 @@ export function createMovingBox(input = {}, existingBoxes = []) {
     destinationRoom,
     contents: parseBoxContents(input.contents),
     isFragile: Boolean(input.isFragile),
+    isPacked,
+    packedAt: isPacked
+      ? typeof input.packedAt === 'string' && !Number.isNaN(Date.parse(input.packedAt))
+        ? input.packedAt
+        : updatedAt
+      : null,
     notes: typeof input.notes === 'string' ? input.notes.trim() : '',
-    createdAt: input.createdAt || nowISO,
-    updatedAt: input.updatedAt || nowISO,
+    createdAt,
+    updatedAt,
+  };
+}
+
+/**
+ * Updates an existing MovingBox immutably while preserving createdAt.
+ */
+export function updateMovingBox(box, updates = {}, existingBoxes = []) {
+  if (!isValidMovingBox(box)) {
+    throw new Error('Cannot update an invalid moving box.');
+  }
+
+  const others = existingBoxes.filter((item) => item.id !== box.id);
+  const nextPacked =
+    updates.isPacked !== undefined ? Boolean(updates.isPacked) : Boolean(box.isPacked);
+  const nowISO = new Date().toISOString();
+
+  let nextPackedAt = box.packedAt ?? null;
+  if (nextPacked && !box.isPacked) {
+    nextPackedAt = nowISO;
+  } else if (!nextPacked) {
+    nextPackedAt = null;
+  }
+
+  return createMovingBox(
+    {
+      ...box,
+      ...updates,
+      id: updates.id !== undefined ? updates.id : box.id,
+      createdAt: box.createdAt,
+      isPacked: nextPacked,
+      packedAt: nextPackedAt,
+      updatedAt: nowISO,
+    },
+    others
+  );
+}
+
+/**
+ * Toggles a moving box's packed status immutably.
+ */
+export function toggleBoxPacked(box) {
+  return updateMovingBox(box, { isPacked: !box.isPacked });
+}
+
+/**
+ * Computes aggregate completion metrics for moving boxes.
+ */
+export function getBoxesSummary(boxes = []) {
+  const totalBoxes = boxes.length;
+  const packedBoxes = boxes.filter((box) => Boolean(box.isPacked)).length;
+  const fragileCount = boxes.filter((box) => box.isFragile).length;
+  const totalContents = boxes.reduce(
+    (sum, box) => sum + (box.contents?.length || 0),
+    0
+  );
+
+  return {
+    totalBoxes,
+    packedBoxes,
+    remainingBoxes: totalBoxes - packedBoxes,
+    fragileCount,
+    totalContents,
+    percentage:
+      totalBoxes > 0 ? clampPercentage((packedBoxes / totalBoxes) * 100) : 0,
   };
 }
 
@@ -345,6 +425,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.KITCHEN,
       contents: ['Dinner plates', 'Ceramic bowls', 'Wine glasses', 'Coffee mugs'],
       isFragile: true,
+      isPacked: true,
       notes: 'Keep upright — wrapped in packing paper.',
     },
     {
@@ -352,6 +433,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.KITCHEN,
       contents: ['Espresso maker', 'Electric kettle', 'Toaster'],
       isFragile: true,
+      isPacked: false,
       notes: 'Do not stack heavy boxes on top.',
     },
     {
@@ -359,6 +441,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.LIVING_ROOM,
       contents: ['Framed art prints', 'Family photo frames', 'Decorative vase'],
       isFragile: true,
+      isPacked: false,
       notes: 'Bubble-wrapped corners inside.',
     },
     {
@@ -366,6 +449,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.STORAGE,
       contents: ['Hardcover books', 'Board games', 'Winter throw blankets'],
       isFragile: false,
+      isPacked: true,
       notes: 'Heavy box — place on bottom row.',
     },
     {
@@ -373,6 +457,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.BEDROOM,
       contents: ['Bedsheets', 'Duvet cover', 'Pillowcases', 'Bedside lamps'],
       isFragile: true,
+      isPacked: false,
       notes: 'Unpack first night.',
     },
     {
@@ -380,6 +465,7 @@ export const SAMPLE_MOVING_BOXES = (() => {
       destinationRoom: PACKING_ROOMS.OFFICE,
       contents: ['Monitor cables', 'Desk lamp', 'Binders', 'Important folders'],
       isFragile: false,
+      isPacked: false,
       notes: 'Keep close to essentials bag.',
     },
   ];

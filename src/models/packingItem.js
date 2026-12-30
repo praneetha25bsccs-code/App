@@ -187,17 +187,40 @@ export function isValidPackingItem(item) {
 }
 
 /**
+ * Updates an existing packing inventory item immutably while preserving id & createdAt.
+ */
+export function updatePackingItem(item, updates = {}) {
+  if (!isValidPackingItem(item)) {
+    throw new Error('Cannot update an invalid packing item.');
+  }
+
+  const nextPacked =
+    updates.isPacked !== undefined ? Boolean(updates.isPacked) : item.isPacked;
+  const nowISO = new Date().toISOString();
+
+  let nextPackedAt = item.packedAt ?? null;
+  if (nextPacked && !item.isPacked) {
+    nextPackedAt = nowISO;
+  } else if (!nextPacked) {
+    nextPackedAt = null;
+  }
+
+  return createPackingItem({
+    ...item,
+    ...updates,
+    id: item.id,
+    createdAt: item.createdAt,
+    isPacked: nextPacked,
+    packedAt: nextPackedAt,
+    updatedAt: nowISO,
+  });
+}
+
+/**
  * Toggles an item's packed status immutably with synchronized timestamps.
  */
 export function togglePackingItemPacked(item) {
-  const nextPacked = !item.isPacked;
-  const nowISO = new Date().toISOString();
-  return {
-    ...item,
-    isPacked: nextPacked,
-    packedAt: nextPacked ? nowISO : null,
-    updatedAt: nowISO,
-  };
+  return updatePackingItem(item, { isPacked: !item.isPacked });
 }
 
 /**

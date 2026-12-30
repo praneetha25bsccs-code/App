@@ -21,6 +21,7 @@ import {
   StatCard,
 } from '../components';
 import { useAuth } from '../context/AuthContext';
+import { usePacking } from '../context/PackingContext';
 import { useTasks } from '../context/TasksContext';
 import { TASK_CATEGORY_META } from '../models';
 import {
@@ -100,6 +101,7 @@ export default function DashboardScreen({
 }) {
   const { user, logout } = useAuth();
   const { sortedTasks, summary, toggleComplete } = useTasks();
+  const { boxSummary, overallProgress } = usePacking();
 
   const [moveDate, setMoveDate] = useState(() => getDefaultMoveDate(18));
 
@@ -284,10 +286,11 @@ export default function DashboardScreen({
           />
           <StatCard
             label="Boxes"
-            value="12"
-            caption="labeled"
+            value={`${boxSummary.packedBoxes}/${boxSummary.totalBoxes}`}
+            caption={`${overallProgress.percentage}% packed`}
             accentColor={colors.accent.slate}
             softColor={colors.accent.slateSoft}
+            onPress={() => navigation?.navigate?.('BoxLabels')}
           />
         </View>
 

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
@@ -18,15 +19,16 @@ import {
   AppButton,
   AppInput,
   BoxLabelCard,
+  DashboardCard,
+  ProgressBar,
 } from '../components';
+import { usePacking } from '../context/PackingContext';
 import {
   buildPrintableLabelHtml,
-  createMovingBox,
   formatPrintableLabelText,
   generateBoxId,
   PACKING_ROOM_META,
   PACKING_ROOMS,
-  SAMPLE_MOVING_BOXES,
   searchBoxes,
   VALID_PACKING_ROOMS,
   validateMovingBoxInput,
@@ -46,26 +48,39 @@ import {
 /**
  * BoxLabelsScreen
  *
- * Box management screen with unique box IDs, origin & destination room names,
- * contents lists, fragile labels, live search, and printable label preview
- * with Expo Print support and built-in Share fallback.
+ * Persisted box management screen connected to PackingContext with add, edit,
+ * delete, and mark-packed actions, live search, packing progress, and
+ * printable label preview/export.
  */
 export default function BoxLabelsScreen({
   navigation = null,
-  initialBoxes = SAMPLE_MOVING_BOXES,
   onBack = null,
 }) {
-  const [boxes, setBoxes] = useState(initialBoxes);
+  const {
+    boxes,
+    boxSummary,
+    overallProgress,
+    isLoading,
+    storageError,
+    clearStorageError,
+    addBox,
+    updateBox,
+    deleteBox,
+    toggleBoxPacked,
+  } = usePacking();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [fragileOnly, setFragileOnly] = useState(false);
 
-  // Add Box Modal State
-  const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  // Add / Edit Box Modal State
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingBox, setEditingBox] = useState(null);
   const [draftBoxId, setDraftBoxId] = useState('');
   const [draftOriginRoom, setDraftOriginRoom] = useState(PACKING_ROOMS.KITCHEN);
   const [draftDestRoom, setDraftDestRoom] = useState(PACKING_ROOMS.KITCHEN);
   const [draftContents, setDraftContents] = useState('');
   const [draftFragile, setDraftFragile] = useState(false);
+  const [draftPacked, setDraftPacked] = useState(false);
   const [draftNotes, setDraftNotes] = useState('');
   const [formErrors, setFormErrors] = useState({});
 
@@ -77,19 +92,6 @@ export default function BoxLabelsScreen({
     const searched = searchBoxes(boxes, searchQuery);
     return fragileOnly ? searched.filter((box) => box.isFragile) : searched;
   }, [boxes, searchQuery, fragileOnly]);
-
-  const stats = useMemo(() => {
-    const fragileCount = boxes.filter((box) => box.isFragile).length;
-    const totalContents = boxes.reduce(
-      (sum, box) => sum + (box.contents?.length || 0),
-      0
-    );
-    return {
-      totalBoxes: boxes.length,
-      fragileCount,
-      totalContents,
-    };
-  }, [boxes]);
 
   const handleBack = () => {
     if (onBack) {
@@ -103,24 +105,44 @@ export default function BoxLabelsScreen({
 
   const openAddModal = () => {
     const defaultRoom = PACKING_ROOMS.KITCHEN;
+    setEditingBox(null);
     setDraftOriginRoom(defaultRoom);
     setDraftDestRoom(defaultRoom);
     setDraftBoxId(generateBoxId(defaultRoom, boxes));
     setDraftContents('');
     setDraftFragile(false);
+    setDraftPacked(false);
     setDraftNotes('');
     setFormErrors({});
-    setIsAddModalVisible(true);
+    setIsModalVisible(true);
+  };
+
+  const openEditModal = (box) => {
+    setEditingBox(box);
+    setDraftBoxId(box.id);
+    setDraftOriginRoom(box.originRoom);
+    setDraftDestRoom(box.destinationRoom);
+    setDraftContents((box.contents || []).join(', '));
+    setDraftFragile(Boolean(box.isFragile));
+    setDraftPacked(Boolean(box.isPacked));
+    setDraftNotes(box.notes || '');
+    setFormErrors({});
+    setIsModalVisible(true);
   };
 
   const handleOriginRoomSelect = (roomKey) => {
     setDraftOriginRoom(roomKey);
-    // Keep auto-suggested box ID synced with chosen origin room
-    setDraftBoxId(generateBoxId(roomKey, boxes));
+    if (!editingBox) {
+      setDraftBoxId(generateBoxId(roomKey, boxes));
+    }
     if (formErrors.id) setFormErrors((prev) => ({ ...prev, id: '' }));
   };
 
   const handleSaveBox = () => {
+    const comparisonBoxes = editingBox
+      ? boxes.filter((item) => item.id !== editingBox.id)
+      : boxes;
+
     const validation = validateMovingBoxInput(
       {
         id: draftBoxId,
@@ -128,7 +150,7 @@ export default function BoxLabelsScreen({
         destinationRoom: draftDestRoom,
         contents: draftContents,
       },
-      boxes
+      comparisonBoxes
     );
 
     if (!validation.isValid) {
@@ -136,20 +158,27 @@ export default function BoxLabelsScreen({
       return;
     }
 
-    const newBox = createMovingBox(
-      {
-        id: draftBoxId,
-        originRoom: draftOriginRoom,
-        destinationRoom: draftDestRoom,
-        contents: draftContents,
-        isFragile: draftFragile,
-        notes: draftNotes,
-      },
-      boxes
-    );
+    const payload = {
+      id: draftBoxId,
+      originRoom: draftOriginRoom,
+      destinationRoom: draftDestRoom,
+      contents: draftContents,
+      isFragile: draftFragile,
+      isPacked: draftPacked,
+      notes: draftNotes,
+    };
 
-    setBoxes((prev) => [newBox, ...prev]);
-    setIsAddModalVisible(false);
+    try {
+      if (editingBox) {
+        updateBox(editingBox.id, payload);
+      } else {
+        addBox(payload);
+      }
+      setIsModalVisible(false);
+      setEditingBox(null);
+    } catch (err) {
+      setFormErrors({ id: err?.message || 'Unable to save box.' });
+    }
   };
 
   const handleConfirmDelete = (box) => {
@@ -162,9 +191,11 @@ export default function BoxLabelsScreen({
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            setBoxes((prev) => prev.filter((item) => item.id !== box.id));
-            if (previewBox?.id === box.id) {
-              setPreviewBox(null);
+            deleteBox(box.id);
+            if (previewBox?.id === box.id) setPreviewBox(null);
+            if (editingBox?.id === box.id) {
+              setIsModalVisible(false);
+              setEditingBox(null);
             }
           },
         },
@@ -188,7 +219,6 @@ export default function BoxLabelsScreen({
     if (!box) return;
     setIsPrinting(true);
     try {
-      // Optional Expo Print integration — falls back cleanly to Share if not installed
       const Print = require('expo-print');
       if (Print?.printAsync) {
         await Print.printAsync({ html: buildPrintableLabelHtml(box) });
@@ -210,6 +240,21 @@ export default function BoxLabelsScreen({
   };
 
   const canShowBack = Boolean(onBack || navigation?.canGoBack?.());
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={components.screen}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={colors.background.canvas}
+        />
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={colors.primary.main} />
+          <Text style={styles.loadingText}>Loading your moving boxes…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const renderHeader = () => (
     <View style={styles.listHeader}>
@@ -248,49 +293,93 @@ export default function BoxLabelsScreen({
         <Text style={styles.overline}>BOX LABELS</Text>
         <Text style={styles.title}>Box management</Text>
         <Text style={styles.subtitle}>
-          Create unique box IDs, route every box to its destination room, and
-          generate printable labels.
+          Create, edit, search, pack, and print labels for every box.
         </Text>
       </View>
 
-      {/* Stats Row */}
-      <View style={styles.statsRow}>
-        <View style={[styles.statPill, { backgroundColor: colors.primary.soft }]}>
-          <Text style={[styles.statValue, { color: colors.primary.dark }]}>
-            {stats.totalBoxes}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.primary.dark }]}>
-            Total boxes
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.statPill,
-            { backgroundColor: colors.categories.fragile.bg },
-          ]}
-        >
-          <Text
-            style={[styles.statValue, { color: colors.categories.fragile.text }]}
+      {/* Non-blocking Storage Notice */}
+      {storageError ? (
+        <View style={styles.storageBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.storageBannerText}>{storageError}</Text>
+          <TouchableOpacity
+            onPress={clearStorageError}
+            hitSlop={tokens.hitSlop.sm}
           >
-            {stats.fragileCount}
-          </Text>
-          <Text
-            style={[styles.statLabel, { color: colors.categories.fragile.text }]}
+            <Text style={styles.storageDismissText}>Dismiss</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Box Packing Completion Progress Card */}
+      <DashboardCard
+        variant="elevated"
+        overline="BOX PACKING PROGRESS"
+        title={`${boxSummary.packedBoxes} of ${boxSummary.totalBoxes} boxes packed`}
+        subtitle={`${boxSummary.totalContents} listed items · ${overallProgress.percentage}% overall packing complete`}
+        rightElement={
+          <View style={styles.percentPill}>
+            <Text style={styles.percentPillText}>
+              {boxSummary.percentage}%
+            </Text>
+          </View>
+        }
+      >
+        <ProgressBar
+          progress={boxSummary.percentage}
+          height={10}
+          fillColor={
+            boxSummary.percentage === 100
+              ? colors.status.success.main
+              : colors.primary.main
+          }
+          accessibilityLabel={`Box packing progress ${boxSummary.percentage} percent`}
+        />
+
+        <View style={styles.statsRow}>
+          <View style={[styles.statPill, { backgroundColor: colors.primary.soft }]}>
+            <Text style={[styles.statValue, { color: colors.primary.dark }]}>
+              {boxSummary.totalBoxes}
+            </Text>
+            <Text style={[styles.statLabel, { color: colors.primary.dark }]}>
+              Total
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statPill,
+              { backgroundColor: colors.status.success.soft },
+            ]}
           >
-            Fragile
-          </Text>
+            <Text
+              style={[styles.statValue, { color: colors.status.success.text }]}
+            >
+              {boxSummary.packedBoxes}
+            </Text>
+            <Text
+              style={[styles.statLabel, { color: colors.status.success.text }]}
+            >
+              Packed
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statPill,
+              { backgroundColor: colors.categories.fragile.bg },
+            ]}
+          >
+            <Text
+              style={[styles.statValue, { color: colors.categories.fragile.text }]}
+            >
+              {boxSummary.fragileCount}
+            </Text>
+            <Text
+              style={[styles.statLabel, { color: colors.categories.fragile.text }]}
+            >
+              Fragile
+            </Text>
+          </View>
         </View>
-        <View
-          style={[styles.statPill, { backgroundColor: colors.secondary.soft }]}
-        >
-          <Text style={[styles.statValue, { color: colors.secondary.dark }]}>
-            {stats.totalContents}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.secondary.dark }]}>
-            Items listed
-          </Text>
-        </View>
-      </View>
+      </DashboardCard>
 
       {/* Search Bar & Fragile Filter */}
       <View style={styles.searchSection}>
@@ -308,8 +397,6 @@ export default function BoxLabelsScreen({
                 onPress={() => setSearchQuery('')}
                 hitSlop={tokens.hitSlop.sm}
                 style={styles.clearButton}
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
               >
                 <Text style={styles.clearButtonText}>Clear</Text>
               </TouchableOpacity>
@@ -330,8 +417,6 @@ export default function BoxLabelsScreen({
             ]}
             onPress={() => setFragileOnly((prev) => !prev)}
             activeOpacity={tokens.opacity.pressed}
-            accessibilityRole="button"
-            accessibilityState={{ selected: fragileOnly }}
           >
             <View style={styles.fragileDot} />
             <Text
@@ -384,6 +469,8 @@ export default function BoxLabelsScreen({
           <BoxLabelCard
             box={item}
             onPrintLabel={setPreviewBox}
+            onTogglePacked={toggleBoxPacked}
+            onEdit={openEditModal}
             onDelete={handleConfirmDelete}
           />
         )}
@@ -395,16 +482,16 @@ export default function BoxLabelsScreen({
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Add Box Modal */}
+      {/* Add / Edit Box Modal */}
       <Modal
-        visible={isAddModalVisible}
+        visible={isModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setIsAddModalVisible(false)}
+        onRequestClose={() => setIsModalVisible(false)}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setIsAddModalVisible(false)}
+          onPress={() => setIsModalVisible(false)}
         >
           <Pressable
             style={styles.modalSheet}
@@ -415,8 +502,12 @@ export default function BoxLabelsScreen({
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.modalContent}
             >
-              <Text style={styles.modalOverline}>CREATE BOX LABEL</Text>
-              <Text style={styles.modalTitle}>New moving box</Text>
+              <Text style={styles.modalOverline}>
+                {editingBox ? 'EDIT BOX LABEL' : 'CREATE BOX LABEL'}
+              </Text>
+              <Text style={styles.modalTitle}>
+                {editingBox ? `Edit ${editingBox.id}` : 'New moving box'}
+              </Text>
 
               <AppInput
                 label="Unique Box ID *"
@@ -549,21 +640,52 @@ export default function BoxLabelsScreen({
                 />
               </View>
 
+              <View style={styles.switchRow}>
+                <View style={styles.switchCopy}>
+                  <Text style={styles.fieldLabel}>Marked as packed</Text>
+                  <Text style={styles.switchCaption}>
+                    Counts toward box and overall packing completion
+                  </Text>
+                </View>
+                <Switch
+                  value={draftPacked}
+                  onValueChange={setDraftPacked}
+                  trackColor={{
+                    false: colors.background.muted,
+                    true: colors.status.success.border,
+                  }}
+                  thumbColor={
+                    draftPacked
+                      ? colors.status.success.main
+                      : colors.background.surface
+                  }
+                />
+              </View>
+
               <View style={styles.modalActions}>
                 <AppButton
                   title="Cancel"
                   variant="outline"
                   fullWidth={false}
-                  onPress={() => setIsAddModalVisible(false)}
+                  onPress={() => setIsModalVisible(false)}
                   style={styles.modalActionFlex}
                 />
                 <AppButton
-                  title="Create Box"
+                  title={editingBox ? 'Save Changes' : 'Create Box'}
                   fullWidth={false}
                   onPress={handleSaveBox}
                   style={styles.modalActionFlex}
                 />
               </View>
+
+              {editingBox ? (
+                <AppButton
+                  title="Delete Box"
+                  variant="ghost"
+                  onPress={() => handleConfirmDelete(editingBox)}
+                  textStyle={styles.deleteModalText}
+                />
+              ) : null}
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -588,7 +710,6 @@ export default function BoxLabelsScreen({
               <>
                 <Text style={styles.previewHeading}>Printable label preview</Text>
 
-                {/* Physical Label Mockup */}
                 <View style={styles.printableLabelFrame}>
                   <View style={styles.printTopBar}>
                     <Text style={styles.printBrand}>MOVINGMATE</Text>
@@ -671,6 +792,16 @@ export default function BoxLabelsScreen({
 }
 
 const styles = StyleSheet.create({
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  loadingText: {
+    ...typography.styles.bodySmall,
+    color: colors.text.secondary,
+  },
   listContent: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPaddingHorizontal,
@@ -683,6 +814,29 @@ const styles = StyleSheet.create({
   listHeader: {
     gap: spacing.lg,
     marginBottom: spacing.md,
+  },
+  storageBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: colors.status.warning.soft,
+    borderColor: colors.status.warning.border,
+    borderWidth: borderWidth.thin,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  storageBannerText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.medium,
+    flex: 1,
+  },
+  storageDismissText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.bold,
   },
 
   // Top Bar
@@ -734,7 +888,17 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
 
-  // Stats
+  // Progress & Stats
+  percentPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary.soft,
+  },
+  percentPillText: {
+    ...typography.styles.label,
+    color: colors.primary.dark,
+  },
   statsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -742,13 +906,13 @@ const styles = StyleSheet.create({
   statPill: {
     flex: 1,
     borderRadius: radius.md,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
     gap: 1,
   },
   statValue: {
-    ...typography.styles.h3,
+    ...typography.styles.title,
     fontWeight: typography.weights.bold,
   },
   statLabel: {
@@ -845,7 +1009,7 @@ const styles = StyleSheet.create({
     color: colors.primary.dark,
   },
 
-  // Add Modal
+  // Add / Edit Modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay.backdrop,
@@ -920,6 +1084,9 @@ const styles = StyleSheet.create({
   },
   modalActionFlex: {
     flex: 1,
+  },
+  deleteModalText: {
+    color: colors.status.error.text,
   },
 
   // Preview Modal

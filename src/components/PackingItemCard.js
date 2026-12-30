@@ -26,6 +26,8 @@ export default function PackingItemCard({
   item,
   onTogglePacked,
   onPress = null,
+  onEdit = null,
+  onDelete = null,
 }) {
   const roomMeta =
     PACKING_ROOM_META[item.room] || PACKING_ROOM_META['living-room'];
@@ -133,6 +135,35 @@ export default function PackingItemCard({
             </Text>
           </View>
         </View>
+
+        {/* Edit / Delete Actions */}
+        {(onEdit || onDelete) ? (
+          <View style={styles.actionsRow}>
+            {onEdit ? (
+              <TouchableOpacity
+                onPress={() => onEdit(item)}
+                hitSlop={tokens.hitSlop.sm}
+                activeOpacity={tokens.opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${item.name}`}
+              >
+                <Text style={styles.editText}>Edit</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {onDelete ? (
+              <TouchableOpacity
+                onPress={() => onDelete(item)}
+                hitSlop={tokens.hitSlop.sm}
+                activeOpacity={tokens.opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${item.name}`}
+              >
+                <Text style={styles.deleteText}>Delete</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -287,5 +318,23 @@ const styles = StyleSheet.create({
   },
   pendingText: {
     color: colors.secondary.dark,
+  },
+  actionsRow: {
+    ...components.row,
+    justifyContent: 'flex-end',
+    gap: spacing.base,
+    paddingTop: spacing.xs,
+    borderTopWidth: borderWidth.thin,
+    borderTopColor: colors.border.subtle,
+  },
+  editText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary.main,
+  },
+  deleteText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.status.error.text,
   },
 });
