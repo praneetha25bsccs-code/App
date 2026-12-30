@@ -12,6 +12,7 @@ export const ROUTES = {
   TIMELINE: 'Timeline',
   ADD_TASK: 'AddTask',
   PACKING: 'Packing',
+  BOX_LABELS: 'BoxLabels',
   HOME: 'Home',
 };
 

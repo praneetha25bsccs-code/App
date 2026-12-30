@@ -135,7 +135,7 @@ export default function DashboardScreen({
     }
 
     if (action.key === 'boxes' && navigation?.navigate) {
-      navigation.navigate('Packing', { groupBy: 'box' });
+      navigation.navigate('BoxLabels');
       return;
     }
 

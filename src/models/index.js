@@ -35,3 +35,14 @@ export {
   VALID_PACKING_ROOMS,
   validatePackingItemInput,
 } from './packingItem.js';
+export {
+  buildPrintableLabelHtml,
+  createMovingBox,
+  formatPrintableLabelText,
+  generateBoxId,
+  isValidMovingBox,
+  parseBoxContents,
+  SAMPLE_MOVING_BOXES,
+  searchBoxes,
+  validateMovingBoxInput,
+} from './movingBox.js';
