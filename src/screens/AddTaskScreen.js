@@ -12,7 +12,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { AppButton, AppInput } from '../components';
+import { AppButton, AppInput, DatePickerField } from '../components';
 import {
   createMovingTask,
   TASK_CATEGORIES,
@@ -35,7 +35,7 @@ import {
   tokens,
   typography,
 } from '../theme/theme';
-import { getDefaultMoveDate } from '../utils/dashboardHelpers';
+import { getStartOfDay, validateISODate } from '../utils/dashboardHelpers';
 
 const DUE_DATE_PRESETS = [
   { label: 'Today', days: 0 },
@@ -81,16 +81,24 @@ export default function AddTaskScreen({
 
   const titleRef = useRef(null);
   const descriptionRef = useRef(null);
-  const dueDateRef = useRef(null);
 
   const formValues = { title, description, category, dueDate, priority };
   const validation = validateMovingTaskInput(formValues);
+  const dueDateRangeError = dueDate
+    ? validateISODate(dueDate, {
+        required: true,
+        fieldLabel: 'Due date',
+        minimumDate: getStartOfDay(),
+      })
+    : '';
 
   const errors = {
     title: touched.title ? validation.errors.title || '' : '',
     description: touched.description ? validation.errors.description || '' : '',
     category: touched.category ? validation.errors.category || '' : '',
-    dueDate: touched.dueDate ? validation.errors.dueDate || '' : '',
+    dueDate: touched.dueDate
+      ? validation.errors.dueDate || dueDateRangeError || ''
+      : '',
     priority: touched.priority ? validation.errors.priority || '' : '',
   };
 
@@ -113,12 +121,6 @@ export default function AddTaskScreen({
     }
   };
 
-  const handleSelectDatePreset = (days) => {
-    setDueDate(getDefaultMoveDate(days));
-    markTouched('dueDate');
-    clearFormError();
-  };
-
   const handleSave = async () => {
     Keyboard.dismiss();
     setFormError('');
@@ -131,14 +133,17 @@ export default function AddTaskScreen({
     });
 
     const result = validateMovingTaskInput(formValues);
-    if (!result.isValid) {
+    const rangeErr = validateISODate(dueDate, {
+      required: true,
+      fieldLabel: 'Due date',
+      minimumDate: getStartOfDay(),
+    });
+    if (!result.isValid || rangeErr) {
       setFormError('Please fill in all required fields correctly.');
       if (result.errors.title) {
         titleRef.current?.focus();
       } else if (result.errors.description) {
         descriptionRef.current?.focus();
-      } else if (result.errors.dueDate) {
-        dueDateRef.current?.focus();
       }
       return;
     }
@@ -333,63 +338,24 @@ export default function AddTaskScreen({
                 ) : null}
               </View>
 
-              {/* Due Date (Required) */}
-              <View style={styles.fieldGroup}>
-                <AppInput
-                  ref={dueDateRef}
-                  label="Due date *"
-                  value={dueDate}
-                  onChangeText={(text) => {
-                    setDueDate(text);
-                    clearFormError();
-                  }}
-                  onBlur={() => markTouched('dueDate')}
-                  placeholder="YYYY-MM-DD"
-                  helperText="Enter a date or pick a quick shortcut below."
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="numbers-and-punctuation"
-                  returnKeyType="done"
-                  onSubmitEditing={handleSave}
-                  error={errors.dueDate}
-                  editable={!isSaving}
-                />
-
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.datePresetRow}
-                >
-                  {DUE_DATE_PRESETS.map((preset) => {
-                    const presetValue = getDefaultMoveDate(preset.days);
-                    const isActive = dueDate.trim() === presetValue;
-                    return (
-                      <TouchableOpacity
-                        key={preset.label}
-                        style={[
-                          components.chip.base,
-                          styles.presetChip,
-                          isActive && components.chip.active,
-                        ]}
-                        onPress={() => handleSelectDatePreset(preset.days)}
-                        disabled={isSaving}
-                        activeOpacity={tokens.opacity.pressed}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Set due date to ${preset.label}`}
-                      >
-                        <Text
-                          style={[
-                            styles.presetChipText,
-                            isActive && styles.presetChipTextActive,
-                          ]}
-                        >
-                          {preset.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
+              {/* Due Date (Required, Expo-compatible Date Picker) */}
+              <DatePickerField
+                label="Due date *"
+                value={dueDate}
+                onChange={(iso) => {
+                  setDueDate(iso);
+                  clearFormError();
+                }}
+                onBlur={() => markTouched('dueDate')}
+                placeholder="Choose a task deadline"
+                helperText="Select today or a future date for this deadline."
+                error={errors.dueDate}
+                required
+                preventPastDates
+                presets={DUE_DATE_PRESETS}
+                disabled={isSaving}
+                accessibilityLabel="Task due date"
+              />
 
               {/* Priority Selector (Required) */}
               <View style={styles.fieldGroup}>

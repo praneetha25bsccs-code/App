@@ -13,8 +13,8 @@ import {
 } from 'react-native';
 import {
   AppButton,
-  AppInput,
   DashboardCard,
+  DatePickerField,
   MilestoneRow,
   ProgressBar,
   QuickActionCard,
@@ -39,8 +39,9 @@ import {
   getFirstName,
   getGreeting,
   getMoveCountdown,
+  getStartOfDay,
   getUserInitials,
-  parseISODate,
+  validateISODate,
 } from '../utils/dashboardHelpers';
 
 const INITIAL_MILESTONES = [
@@ -179,18 +180,15 @@ export default function DashboardScreen({
     setIsDateModalVisible(true);
   };
 
-  const handleSelectPreset = (days) => {
-    const nextDate = getDefaultMoveDate(days);
-    setMoveDate(nextDate);
-    setDraftDate(nextDate);
-    setDateError('');
-    setIsDateModalVisible(false);
-  };
-
   const handleSaveCustomDate = () => {
     const trimmed = draftDate.trim();
-    if (!parseISODate(trimmed)) {
-      setDateError('Please enter a valid date in YYYY-MM-DD format.');
+    const validationError = validateISODate(trimmed, {
+      required: true,
+      fieldLabel: 'Moving date',
+      minimumDate: getStartOfDay(),
+    });
+    if (validationError) {
+      setDateError(validationError);
       return;
     }
 
@@ -422,36 +420,23 @@ export default function DashboardScreen({
             <Text style={styles.modalOverline}>TARGET DATE</Text>
             <Text style={styles.modalTitle}>Adjust moving date</Text>
             <Text style={styles.modalSubtitle}>
-              Pick a quick preset or enter a custom date below.
+              Select your target moving date or pick a quick preset below.
             </Text>
 
-            <View style={styles.presetGrid}>
-              {DATE_PRESETS.map((preset) => (
-                <TouchableOpacity
-                  key={preset.days}
-                  style={styles.presetChip}
-                  onPress={() => handleSelectPreset(preset.days)}
-                  activeOpacity={tokens.opacity.pressed}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Set moving date ${preset.label}`}
-                >
-                  <Text style={styles.presetChipText}>{preset.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <AppInput
-              label="Custom date (YYYY-MM-DD)"
+            <DatePickerField
+              label="Moving date"
               value={draftDate}
-              onChangeText={(text) => {
-                setDraftDate(text);
+              onChange={(iso) => {
+                setDraftDate(iso);
                 if (dateError) setDateError('');
               }}
-              placeholder="2027-01-17"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="numbers-and-punctuation"
+              placeholder="Choose moving date"
+              helperText="Dates are formatted consistently across Android & iOS."
               error={dateError}
+              required
+              preventPastDates
+              presets={DATE_PRESETS}
+              accessibilityLabel="Target moving date"
             />
 
             <View style={styles.modalButtonRow}>

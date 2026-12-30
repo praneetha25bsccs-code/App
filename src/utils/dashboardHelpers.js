@@ -113,6 +113,7 @@ export function parseISODate(value) {
 
 /**
  * Formats a YYYY-MM-DD date string into a readable label (e.g. "Sun, Jan 17, 2027").
+ * Pure JS formatting guarantees identical output across Android, iOS, and Web.
  */
 export function formatMoveDate(isoDate) {
   const parsed = parseISODate(isoDate);
@@ -123,6 +124,89 @@ export function formatMoveDate(isoDate) {
   const day = parsed.getDate();
   const year = parsed.getFullYear();
   return `${weekday}, ${month} ${day}, ${year}`;
+}
+
+/**
+ * Formats a YYYY-MM-DD date string into a compact label (e.g. "Jan 17, 2027").
+ */
+export function formatShortDate(isoDate) {
+  const parsed = parseISODate(isoDate);
+  if (!parsed) return 'Date not set';
+  return `${MONTH_SHORT[parsed.getMonth()]} ${parsed.getDate()}, ${parsed.getFullYear()}`;
+}
+
+/**
+ * Returns local midnight Date for today (or a given reference Date).
+ */
+export function getStartOfDay(date = new Date()) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/**
+ * Checks whether a Date object is valid and finite.
+ */
+export function isValidDateObject(value) {
+  return value instanceof Date && !Number.isNaN(value.getTime());
+}
+
+/**
+ * Clamps a Date object cleanly within optional minimumDate and maximumDate bounds.
+ */
+export function clampDateToRange(date, minimumDate = null, maximumDate = null) {
+  const candidate = isValidDateObject(date)
+    ? getStartOfDay(date)
+    : getStartOfDay();
+
+  if (minimumDate && isValidDateObject(minimumDate)) {
+    const minDay = getStartOfDay(minimumDate);
+    if (candidate.getTime() < minDay.getTime()) return minDay;
+  }
+
+  if (maximumDate && isValidDateObject(maximumDate)) {
+    const maxDay = getStartOfDay(maximumDate);
+    if (candidate.getTime() > maxDay.getTime()) return maxDay;
+  }
+
+  return candidate;
+}
+
+/**
+ * Validates that an ISO YYYY-MM-DD date string is valid and within optional bounds.
+ * Returns an error string or empty string if valid.
+ */
+export function validateISODate(isoDate, options = {}) {
+  const {
+    required = true,
+    fieldLabel = 'Date',
+    minimumDate = null,
+    maximumDate = null,
+  } = options;
+
+  const trimmed = typeof isoDate === 'string' ? isoDate.trim() : '';
+  if (!trimmed) {
+    return required ? `${fieldLabel} is required.` : '';
+  }
+
+  const parsed = parseISODate(trimmed);
+  if (!parsed) {
+    return `Please choose a valid ${fieldLabel.toLowerCase()} (YYYY-MM-DD).`;
+  }
+
+  if (minimumDate && isValidDateObject(minimumDate)) {
+    const minDay = getStartOfDay(minimumDate);
+    if (parsed.getTime() < minDay.getTime()) {
+      return `${fieldLabel} cannot be earlier than ${formatShortDate(toISODate(minDay))}.`;
+    }
+  }
+
+  if (maximumDate && isValidDateObject(maximumDate)) {
+    const maxDay = getStartOfDay(maximumDate);
+    if (parsed.getTime() > maxDay.getTime()) {
+      return `${fieldLabel} cannot be later than ${formatShortDate(toISODate(maxDay))}.`;
+    }
+  }
+
+  return '';
 }
 
 /**
