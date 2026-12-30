@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   SafeAreaView,
@@ -64,7 +65,15 @@ export default function TimelineScreen({
   onTaskPress = null,
   onBack = null,
 }) {
-  const { tasks, summary, toggleComplete, deleteTask } = useTasks();
+  const {
+    tasks,
+    summary,
+    isLoading,
+    storageError,
+    clearStorageError,
+    toggleComplete,
+    deleteTask,
+  } = useTasks();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [hideCompleted, setHideCompleted] = useState(false);
 
@@ -203,6 +212,21 @@ export default function TimelineScreen({
           Stay on pace across pre-move prep, moving day, and settling in.
         </Text>
       </View>
+
+      {/* Non-blocking Storage Notice */}
+      {storageError ? (
+        <View style={styles.storageBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.storageBannerText}>{storageError}</Text>
+          <TouchableOpacity
+            onPress={clearStorageError}
+            hitSlop={tokens.hitSlop.sm}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss storage warning"
+          >
+            <Text style={styles.storageDismissText}>Dismiss</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Progress Display Card */}
       <DashboardCard
@@ -346,6 +370,21 @@ export default function TimelineScreen({
     </View>
   );
 
+  if (isLoading) {
+    return (
+      <SafeAreaView style={components.screen}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={colors.background.canvas}
+        />
+        <View style={styles.loadingState}>
+          <ActivityIndicator size="large" color={colors.primary.main} />
+          <Text style={styles.loadingText}>Loading your moving tasks…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={components.screen}>
       <StatusBar
@@ -465,6 +504,40 @@ const styles = StyleSheet.create({
   },
 
   // Progress Breakdown
+  storageBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: colors.status.warning.soft,
+    borderColor: colors.status.warning.border,
+    borderWidth: borderWidth.thin,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  storageBannerText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.medium,
+    flex: 1,
+  },
+  storageDismissText: {
+    ...typography.styles.caption,
+    color: colors.status.warning.text,
+    fontWeight: typography.weights.bold,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+  },
+  loadingText: {
+    ...typography.styles.bodySmall,
+    color: colors.text.secondary,
+  },
   percentPill: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 1,
