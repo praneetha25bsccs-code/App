@@ -8,6 +8,7 @@ export const ROUTES = {
   REGISTER: 'Register',
 
   // AppStack (authenticated)
+  DASHBOARD: 'Dashboard',
   HOME: 'Home',
 };
 

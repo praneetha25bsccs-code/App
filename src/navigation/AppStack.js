@@ -1,6 +1,6 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import HomeScreen from '../screens/HomeScreen';
+import DashboardScreen from '../screens/DashboardScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -14,7 +14,7 @@ const Stack = createNativeStackNavigator();
 export default function AppStack() {
   return (
     <Stack.Navigator
-      initialRouteName={ROUTES.HOME}
+      initialRouteName={ROUTES.DASHBOARD}
       screenOptions={{
         headerStyle: { backgroundColor: colors.background.surface },
         headerTintColor: colors.primary.main,
@@ -28,10 +28,10 @@ export default function AppStack() {
       }}
     >
       <Stack.Screen
-        name={ROUTES.HOME}
-        component={HomeScreen}
+        name={ROUTES.DASHBOARD}
+        component={DashboardScreen}
         options={{
-          title: 'MovingMate',
+          title: 'Dashboard',
           headerShown: false,
         }}
       />
