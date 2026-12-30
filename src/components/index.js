@@ -1,3 +1,4 @@
+export { default as AddressChangeCard } from './AddressChangeCard';
 export { default as AppButton } from './AppButton';
 export { default as AppInput } from './AppInput';
 export { default as BoxLabelCard } from './BoxLabelCard';

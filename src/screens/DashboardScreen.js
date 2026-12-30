@@ -73,9 +73,9 @@ const QUICK_ACTIONS = [
   },
   {
     key: 'utilities',
-    badgeText: 'UT',
-    title: 'Utilities',
-    subtitle: 'Track transfers & setup',
+    badgeText: 'AD',
+    title: 'Address Changes',
+    subtitle: 'Postal, banks, work & more',
     accentColor: colors.accent.sage,
     softColor: colors.accent.sageSoft,
   },
@@ -138,6 +138,11 @@ export default function DashboardScreen({
 
     if (action.key === 'boxes' && navigation?.navigate) {
       navigation.navigate('BoxLabels');
+      return;
+    }
+
+    if (action.key === 'utilities' && navigation?.navigate) {
+      navigation.navigate('AddressChange');
       return;
     }
 

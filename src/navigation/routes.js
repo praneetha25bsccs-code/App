@@ -13,6 +13,7 @@ export const ROUTES = {
   ADD_TASK: 'AddTask',
   PACKING: 'Packing',
   BOX_LABELS: 'BoxLabels',
+  ADDRESS_CHANGE: 'AddressChange',
   HOME: 'Home',
 };
 
