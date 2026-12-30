@@ -73,3 +73,22 @@ export {
   VALID_REMINDER_OPTIONS,
   validateAddressChangeInput,
 } from './addressChange.js';
+export {
+  createSampleUtilityTransfers,
+  createUtilityTransfer,
+  generateUtilityTransferId,
+  getNextUtilityStatus,
+  getUtilityTransferSummary,
+  isUtilityTransferOverdue,
+  isValidUtilityTransfer,
+  SAMPLE_UTILITY_TRANSFERS,
+  toggleUtilityCompleted,
+  updateUtilityTransfer,
+  UTILITY_STATUS_META,
+  UTILITY_STATUSES,
+  UTILITY_TYPE_META,
+  UTILITY_TYPES,
+  VALID_UTILITY_STATUSES,
+  VALID_UTILITY_TYPES,
+  validateUtilityTransferInput,
+} from './utilityTransfer.js';

@@ -6,6 +6,7 @@ import AddTaskScreen from '../screens/AddTaskScreen';
 import PackingScreen from '../screens/PackingScreen';
 import BoxLabelsScreen from '../screens/BoxLabelsScreen';
 import AddressChangeScreen from '../screens/AddressChangeScreen';
+import UtilitiesScreen from '../screens/UtilitiesScreen';
 import { colors, typography } from '../theme/theme';
 import { ROUTES } from './routes';
 
@@ -78,6 +79,14 @@ export default function AppStack() {
         component={AddressChangeScreen}
         options={{
           title: 'Address Changes',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name={ROUTES.UTILITIES}
+        component={UtilitiesScreen}
+        options={{
+          title: 'Utilities',
           headerShown: false,
         }}
       />

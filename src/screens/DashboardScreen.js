@@ -359,6 +359,16 @@ export default function DashboardScreen({
               />
             ))}
           </View>
+
+          <DashboardCard
+            variant="outlined"
+            overline="ESSENTIAL SERVICES"
+            title="Utility transfers"
+            subtitle="Track electricity, water, gas, internet, and trash setup between addresses."
+            rightElement={<Text style={styles.utilityArrow}>→</Text>}
+            onPress={() => navigation?.navigate?.('Utilities')}
+            accessibilityLabel="Open utility transfers screen"
+          />
         </View>
 
         {/* Calm Moving Tip Card */}
@@ -617,6 +627,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.md,
+  },
+  utilityArrow: {
+    fontSize: 18,
+    color: colors.primary.main,
+    fontWeight: typography.weights.semibold,
+    alignSelf: 'center',
   },
 
   // Footer
