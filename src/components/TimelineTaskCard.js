@@ -31,6 +31,7 @@ export default function TimelineTaskCard({
   task,
   onToggleComplete,
   onPress = null,
+  onDelete = null,
 }) {
   const categoryMeta =
     TASK_CATEGORY_META[task.category] || TASK_CATEGORY_META['pre-move'];
@@ -151,7 +152,7 @@ export default function TimelineTaskCard({
           </Text>
         ) : null}
 
-        {/* Due Date Footer */}
+        {/* Due Date Footer + Edit / Delete Actions */}
         <View style={styles.footerRow}>
           <Text
             style={[
@@ -163,9 +164,37 @@ export default function TimelineTaskCard({
             Due {formattedDue}
           </Text>
 
-          <Text style={styles.actionHint}>
-            {task.isCompleted ? 'Tap to reopen' : 'Tap to complete'}
-          </Text>
+          <View style={styles.footerActions}>
+            {onPress ? (
+              <TouchableOpacity
+                onPress={() => onPress(task)}
+                hitSlop={tokens.hitSlop.sm}
+                activeOpacity={tokens.opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${task.title}`}
+              >
+                <Text style={styles.editActionText}>Edit</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {onDelete ? (
+              <TouchableOpacity
+                onPress={() => onDelete(task)}
+                hitSlop={tokens.hitSlop.sm}
+                activeOpacity={tokens.opacity.pressed}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${task.title}`}
+              >
+                <Text style={styles.deleteActionText}>Delete</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {!onPress && !onDelete ? (
+              <Text style={styles.actionHint}>
+                {task.isCompleted ? 'Tap to reopen' : 'Tap to complete'}
+              </Text>
+            ) : null}
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -319,5 +348,19 @@ const styles = StyleSheet.create({
     ...typography.styles.caption,
     fontSize: 11,
     color: colors.text.tertiary,
+  },
+  footerActions: {
+    ...components.row,
+    gap: spacing.md,
+  },
+  editActionText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary.main,
+  },
+  deleteActionText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.status.error.text,
   },
 });

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -13,8 +14,8 @@ import {
   View,
 } from 'react-native';
 import { AppButton, AppInput, DatePickerField } from '../components';
+import { useTasks } from '../context/TasksContext';
 import {
-  createMovingTask,
   TASK_CATEGORIES,
   TASK_CATEGORY_META,
   TASK_PRIORITIES,
@@ -23,7 +24,6 @@ import {
   VALID_TASK_PRIORITIES,
   validateMovingTaskInput,
 } from '../models';
-import { ROUTES } from '../navigation/routes';
 import {
   borderWidth,
   cardStyles,
@@ -56,19 +56,35 @@ export default function AddTaskScreen({
   navigation = null,
   route = null,
   onSaveTask = null,
+  onDeleteTask = null,
   onCancel = null,
 }) {
-  const initialCategory =
-    route?.params?.defaultCategory &&
-    VALID_TASK_CATEGORIES.includes(route.params.defaultCategory)
-      ? route.params.defaultCategory
-      : TASK_CATEGORIES.PRE_MOVE;
+  const { addTask, updateTask, deleteTask, getTaskById } = useTasks();
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const editingTaskId = route?.params?.taskId || route?.params?.task?.id || null;
+  const existingTask = editingTaskId
+    ? getTaskById(editingTaskId) || route?.params?.task || null
+    : null;
+  const isEditing = Boolean(existingTask);
+
+  const initialCategory =
+    existingTask?.category && VALID_TASK_CATEGORIES.includes(existingTask.category)
+      ? existingTask.category
+      : route?.params?.defaultCategory &&
+          VALID_TASK_CATEGORIES.includes(route.params.defaultCategory)
+        ? route.params.defaultCategory
+        : TASK_CATEGORIES.PRE_MOVE;
+
+  const initialPriority =
+    existingTask?.priority && VALID_TASK_PRIORITIES.includes(existingTask.priority)
+      ? existingTask.priority
+      : TASK_PRIORITIES.MEDIUM;
+
+  const [title, setTitle] = useState(existingTask?.title || '');
+  const [description, setDescription] = useState(existingTask?.description || '');
   const [category, setCategory] = useState(initialCategory);
-  const [dueDate, setDueDate] = useState('');
-  const [priority, setPriority] = useState(TASK_PRIORITIES.MEDIUM);
+  const [dueDate, setDueDate] = useState(existingTask?.dueDate || '');
+  const [priority, setPriority] = useState(initialPriority);
   const [touched, setTouched] = useState({
     title: false,
     description: false,
@@ -84,13 +100,14 @@ export default function AddTaskScreen({
 
   const formValues = { title, description, category, dueDate, priority };
   const validation = validateMovingTaskInput(formValues);
-  const dueDateRangeError = dueDate
-    ? validateISODate(dueDate, {
-        required: true,
-        fieldLabel: 'Due date',
-        minimumDate: getStartOfDay(),
-      })
-    : '';
+  const dueDateRangeError =
+    dueDate && !isEditing
+      ? validateISODate(dueDate, {
+          required: true,
+          fieldLabel: 'Due date',
+          minimumDate: getStartOfDay(),
+        })
+      : '';
 
   const errors = {
     title: touched.title ? validation.errors.title || '' : '',
@@ -133,11 +150,13 @@ export default function AddTaskScreen({
     });
 
     const result = validateMovingTaskInput(formValues);
-    const rangeErr = validateISODate(dueDate, {
-      required: true,
-      fieldLabel: 'Due date',
-      minimumDate: getStartOfDay(),
-    });
+    const rangeErr = isEditing
+      ? ''
+      : validateISODate(dueDate, {
+          required: true,
+          fieldLabel: 'Due date',
+          minimumDate: getStartOfDay(),
+        });
     if (!result.isValid || rangeErr) {
       setFormError('Please fill in all required fields correctly.');
       if (result.errors.title) {
@@ -150,26 +169,39 @@ export default function AddTaskScreen({
 
     try {
       setIsSaving(true);
-      const newTask = createMovingTask({
-        title,
-        description,
-        category,
-        dueDate,
-        priority,
-        isCompleted: false,
-      });
 
-      if (onSaveTask) {
-        await onSaveTask(newTask);
-        return;
+      if (isEditing && existingTask) {
+        const updates = {
+          title,
+          description,
+          category,
+          dueDate,
+          priority,
+        };
+        updateTask(existingTask.id, updates);
+
+        if (onSaveTask) {
+          await onSaveTask({ ...existingTask, ...updates });
+          return;
+        }
+      } else {
+        const savedTask = addTask({
+          title,
+          description,
+          category,
+          dueDate,
+          priority,
+          isCompleted: false,
+        });
+
+        if (onSaveTask) {
+          await onSaveTask(savedTask);
+          return;
+        }
       }
 
-      if (navigation?.navigate) {
-        navigation.navigate({
-          name: ROUTES.TIMELINE,
-          params: { newTask },
-          merge: true,
-        });
+      if (navigation?.canGoBack?.()) {
+        navigation.goBack();
       }
     } catch (err) {
       setFormError(
@@ -178,6 +210,31 @@ export default function AddTaskScreen({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleConfirmDelete = () => {
+    if (!existingTask) return;
+    Alert.alert(
+      'Delete task?',
+      `Remove "${existingTask.title}" from your moving timeline?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteTask(existingTask.id);
+            if (onDeleteTask) {
+              onDeleteTask(existingTask.id);
+              return;
+            }
+            if (navigation?.canGoBack?.()) {
+              navigation.goBack();
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -212,18 +269,25 @@ export default function AddTaskScreen({
                 <Text style={styles.cancelTopText}>Cancel</Text>
               </TouchableOpacity>
 
-              <Text style={styles.topBarLabel}>New Task</Text>
+              <Text style={styles.topBarLabel}>
+                {isEditing ? 'Edit Task' : 'New Task'}
+              </Text>
 
               <View style={styles.topBarSpacer} />
             </View>
 
             {/* Heading */}
             <View style={styles.headingSection}>
-              <Text style={styles.overline}>ADD TO TIMELINE</Text>
-              <Text style={styles.title}>Add moving task</Text>
+              <Text style={styles.overline}>
+                {isEditing ? 'UPDATE TIMELINE TASK' : 'ADD TO TIMELINE'}
+              </Text>
+              <Text style={styles.title}>
+                {isEditing ? 'Edit moving task' : 'Add moving task'}
+              </Text>
               <Text style={styles.subtitle}>
-                Capture a relocation task with its phase, due date, and priority
-                so nothing slips through the cracks.
+                {isEditing
+                  ? 'Adjust details, deadline, or priority for this task.'
+                  : 'Capture a relocation task with its phase, due date, and priority so nothing slips through the cracks.'}
               </Text>
             </View>
 
@@ -351,7 +415,7 @@ export default function AddTaskScreen({
                 helperText="Select today or a future date for this deadline."
                 error={errors.dueDate}
                 required
-                preventPastDates
+                preventPastDates={!isEditing}
                 presets={DUE_DATE_PRESETS}
                 disabled={isSaving}
                 accessibilityLabel="Task due date"
@@ -419,21 +483,31 @@ export default function AddTaskScreen({
               </View>
             </View>
 
-            {/* Save & Cancel Action Buttons */}
+            {/* Save, Cancel & Delete Action Buttons */}
             <View style={styles.actionsSection}>
               <AppButton
-                title="Save Task"
+                title={isEditing ? 'Save Changes' : 'Save Task'}
                 onPress={handleSave}
                 loading={isSaving}
-                accessibilityLabel="Save moving task"
+                accessibilityLabel={isEditing ? 'Save task changes' : 'Save moving task'}
               />
               <AppButton
                 title="Cancel"
                 variant="outline"
                 onPress={handleCancel}
                 disabled={isSaving}
-                accessibilityLabel="Cancel adding task"
+                accessibilityLabel={isEditing ? 'Cancel editing task' : 'Cancel adding task'}
               />
+              {isEditing ? (
+                <AppButton
+                  title="Delete Task"
+                  variant="ghost"
+                  onPress={handleConfirmDelete}
+                  disabled={isSaving}
+                  textStyle={styles.deleteButtonText}
+                  accessibilityLabel="Delete this moving task"
+                />
+              ) : null}
             </View>
           </ScrollView>
         </TouchableWithoutFeedback>
@@ -590,5 +664,8 @@ const styles = StyleSheet.create({
   actionsSection: {
     gap: spacing.md,
     marginTop: spacing.xs,
+  },
+  deleteButtonText: {
+    color: colors.status.error.text,
   },
 });

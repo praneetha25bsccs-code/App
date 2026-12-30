@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   SafeAreaView,
   ScrollView,
@@ -14,14 +15,12 @@ import {
   ProgressBar,
   TimelineTaskCard,
 } from '../components';
+import { useTasks } from '../context/TasksContext';
 import {
   filterTasksByCategory,
-  getTaskTimelineSummary,
-  SAMPLE_MOVING_TASKS,
   sortTasksByDueDate,
   TASK_CATEGORIES,
   TASK_CATEGORY_META,
-  toggleTaskCompletion,
   VALID_TASK_CATEGORIES,
 } from '../models';
 import { ROUTES } from '../navigation/routes';
@@ -61,30 +60,13 @@ const FILTER_OPTIONS = [
  */
 export default function TimelineScreen({
   navigation = null,
-  route = null,
-  initialTasks = SAMPLE_MOVING_TASKS,
   onAddTask = null,
   onTaskPress = null,
   onBack = null,
 }) {
-  const [tasks, setTasks] = useState(initialTasks);
+  const { tasks, summary, toggleComplete, deleteTask } = useTasks();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [hideCompleted, setHideCompleted] = useState(false);
-
-  const incomingTask = route?.params?.newTask;
-
-  useEffect(() => {
-    if (!incomingTask?.id) return;
-    setTasks((prev) => {
-      if (prev.some((item) => item.id === incomingTask.id)) {
-        return prev;
-      }
-      return [incomingTask, ...prev];
-    });
-    if (navigation?.setParams) {
-      navigation.setParams({ newTask: undefined });
-    }
-  }, [incomingTask, navigation]);
 
   const handleAddTaskPress = () => {
     if (onAddTask) {
@@ -99,7 +81,33 @@ export default function TimelineScreen({
     }
   };
 
-  const summary = useMemo(() => getTaskTimelineSummary(tasks), [tasks]);
+  const handleEditTask = (task) => {
+    if (onTaskPress) {
+      onTaskPress(task);
+      return;
+    }
+    if (navigation?.navigate) {
+      navigation.navigate(ROUTES.ADD_TASK, {
+        taskId: task.id,
+        mode: 'edit',
+      });
+    }
+  };
+
+  const handleConfirmDelete = (task) => {
+    Alert.alert(
+      'Delete task?',
+      `Remove "${task.title}" from your moving timeline?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deleteTask(task.id),
+        },
+      ]
+    );
+  };
 
   const visibleTasks = useMemo(() => {
     const filteredByCategory = filterTasksByCategory(tasks, selectedCategory);
@@ -110,11 +118,7 @@ export default function TimelineScreen({
   }, [tasks, selectedCategory, hideCompleted]);
 
   const handleToggleTask = (taskId) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId ? toggleTaskCompletion(task) : task
-      )
-    );
+    toggleComplete(taskId);
   };
 
   const handleBack = () => {
@@ -356,7 +360,8 @@ export default function TimelineScreen({
           <TimelineTaskCard
             task={item}
             onToggleComplete={handleToggleTask}
-            onPress={onTaskPress}
+            onPress={handleEditTask}
+            onDelete={handleConfirmDelete}
           />
         )}
         ListHeaderComponent={renderHeader}

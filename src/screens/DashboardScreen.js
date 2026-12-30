@@ -21,6 +21,8 @@ import {
   StatCard,
 } from '../components';
 import { useAuth } from '../context/AuthContext';
+import { useTasks } from '../context/TasksContext';
+import { TASK_CATEGORY_META } from '../models';
 import {
   borderWidth,
   colors,
@@ -33,7 +35,6 @@ import {
   typography,
 } from '../theme/theme';
 import {
-  calculateOverallProgress,
   formatMoveDate,
   getDefaultMoveDate,
   getFirstName,
@@ -43,39 +44,6 @@ import {
   getUserInitials,
   validateISODate,
 } from '../utils/dashboardHelpers';
-
-const INITIAL_MILESTONES = [
-  {
-    id: 'declutter',
-    title: 'Declutter closets & storage',
-    category: 'Preparation',
-    completed: true,
-  },
-  {
-    id: 'movers',
-    title: 'Book moving van or crew',
-    category: 'Logistics',
-    completed: true,
-  },
-  {
-    id: 'kitchen',
-    title: 'Pack kitchen & fragile items',
-    category: 'Packing',
-    completed: false,
-  },
-  {
-    id: 'utilities',
-    title: 'Transfer electricity & internet',
-    category: 'Utilities',
-    completed: false,
-  },
-  {
-    id: 'address',
-    title: 'Update mailing address',
-    category: 'Admin',
-    completed: false,
-  },
-];
 
 const QUICK_ACTIONS = [
   {
@@ -131,9 +99,9 @@ export default function DashboardScreen({
   onQuickAction = null,
 }) {
   const { user, logout } = useAuth();
+  const { sortedTasks, summary, toggleComplete } = useTasks();
 
   const [moveDate, setMoveDate] = useState(() => getDefaultMoveDate(18));
-  const [milestones, setMilestones] = useState(INITIAL_MILESTONES);
 
   const [isDateModalVisible, setIsDateModalVisible] = useState(false);
   const [draftDate, setDraftDate] = useState(moveDate);
@@ -144,17 +112,10 @@ export default function DashboardScreen({
   const initials = useMemo(() => getUserInitials(user), [user]);
   const countdown = useMemo(() => getMoveCountdown(moveDate), [moveDate]);
   const formattedMoveDate = useMemo(() => formatMoveDate(moveDate), [moveDate]);
-  const progress = useMemo(
-    () => calculateOverallProgress(milestones),
-    [milestones]
-  );
+  const previewTasks = useMemo(() => sortedTasks.slice(0, 5), [sortedTasks]);
 
   const handleToggleMilestone = (id) => {
-    setMilestones((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, completed: !item.completed } : item
-      )
-    );
+    toggleComplete(id);
   };
 
   const handleQuickActionPress = (action) => {
@@ -296,18 +257,20 @@ export default function DashboardScreen({
         {/* Overview Stat Cards */}
         <View style={styles.statsRow}>
           <StatCard
-            label="Milestones"
-            value={`${progress.completed}/${progress.total}`}
+            label="Tasks"
+            value={`${summary.completed}/${summary.total}`}
             caption="completed"
             accentColor={colors.primary.main}
             softColor={colors.primary.soft}
+            onPress={() => navigation?.navigate?.('Timeline')}
           />
           <StatCard
             label="Readiness"
-            value={`${progress.percentage}%`}
+            value={`${summary.percentage}%`}
             caption="overall"
             accentColor={colors.secondary.main}
             softColor={colors.secondary.soft}
+            onPress={() => navigation?.navigate?.('Timeline')}
           />
           <StatCard
             label="Boxes"
@@ -322,32 +285,32 @@ export default function DashboardScreen({
         <DashboardCard
           variant="elevated"
           overline="RELOCATION PROGRESS"
-          title={`${progress.percentage}% ready to move`}
-          subtitle={`${progress.completed} of ${progress.total} key milestones completed`}
+          title={`${summary.percentage}% ready to move`}
+          subtitle={`${summary.completed} of ${summary.total} moving tasks completed`}
           rightElement={
             <View style={styles.percentPill}>
-              <Text style={styles.percentPillText}>{progress.percentage}%</Text>
+              <Text style={styles.percentPillText}>{summary.percentage}%</Text>
             </View>
           }
         >
           <ProgressBar
-            progress={progress.percentage}
+            progress={summary.percentage}
             height={10}
             fillColor={
-              progress.percentage === 100
+              summary.percentage === 100
                 ? colors.status.success.main
                 : colors.primary.main
             }
-            accessibilityLabel={`Relocation progress ${progress.percentage} percent`}
+            accessibilityLabel={`Relocation progress ${summary.percentage} percent`}
           />
 
           <View style={styles.milestoneList}>
-            {milestones.map((item) => (
+            {previewTasks.map((item) => (
               <MilestoneRow
                 key={item.id}
                 title={item.title}
-                category={item.category}
-                completed={item.completed}
+                category={TASK_CATEGORY_META[item.category]?.label || item.category}
+                completed={item.isCompleted}
                 onToggle={() => handleToggleMilestone(item.id)}
               />
             ))}

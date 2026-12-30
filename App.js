@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
+import { TasksProvider } from './src/context/TasksContext';
 import { RootNavigator } from './src/navigation';
 import { colors } from './src/theme/theme';
 
@@ -9,9 +10,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <View style={styles.root}>
-          <RootNavigator />
-        </View>
+        <TasksProvider>
+          <View style={styles.root}>
+            <RootNavigator />
+          </View>
+        </TasksProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
