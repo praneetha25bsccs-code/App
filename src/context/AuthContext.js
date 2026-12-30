@@ -1,42 +1,82 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  clearLocalSession,
+  loginLocalUser,
+  registerLocalUser,
+  restoreLocalSession,
+} from '../utils/authHelpers';
 
 const AuthContext = createContext(null);
 
 /**
  * AuthProvider
  *
- * Holds authenticated user state and exposes signIn, register, and signOut
- * actions used by AuthStack and AppStack screens. Replace the local state
- * stubs with real API / AsyncStorage persistence when backend auth is added.
+ * Local authentication provider backed by AsyncStorage.
+ * Persists registered user accounts and active login sessions, restores
+ * sessions on launch, and surfaces clear errors for duplicate emails
+ * and incorrect passwords.
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const signIn = useCallback(async ({ email }) => {
-    const normalizedEmail = (email || '').trim().toLowerCase();
-    const displayName = normalizedEmail.split('@')[0] || 'Mover';
-    const nextUser = {
-      id: `user-${Date.now()}`,
-      name: displayName.charAt(0).toUpperCase() + displayName.slice(1),
-      email: normalizedEmail,
-      phone: '',
+  useEffect(() => {
+    let isMounted = true;
+
+    async function hydrateSession() {
+      try {
+        const restoredUser = await restoreLocalSession(AsyncStorage);
+        if (isMounted) {
+          setUser(restoredUser);
+        }
+      } catch {
+        if (isMounted) {
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    hydrateSession();
+
+    return () => {
+      isMounted = false;
     };
-    setUser(nextUser);
-    return nextUser;
   }, []);
 
-  const register = useCallback(async ({ name, email, phone }) => {
-    const nextUser = {
-      id: `user-${Date.now()}`,
-      name: (name || '').trim(),
-      email: (email || '').trim().toLowerCase(),
-      phone: (phone || '').trim(),
-    };
-    setUser(nextUser);
-    return nextUser;
+  const register = useCallback(async ({ name, email, phone, password }) => {
+    const newUser = await registerLocalUser(AsyncStorage, {
+      name,
+      email,
+      phone,
+      password,
+    });
+    setUser(newUser);
+    return newUser;
   }, []);
 
-  const signOut = useCallback(() => {
+  const login = useCallback(async ({ email, password }) => {
+    const authenticatedUser = await loginLocalUser(AsyncStorage, {
+      email,
+      password,
+    });
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await clearLocalSession(AsyncStorage);
     setUser(null);
   }, []);
 
@@ -44,11 +84,15 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       isAuthenticated: Boolean(user),
-      signIn,
+      isLoading,
       register,
-      signOut,
+      login,
+      logout,
+      // Compatibility aliases
+      signIn: login,
+      signOut: logout,
     }),
-    [user, signIn, register, signOut]
+    [user, isLoading, register, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

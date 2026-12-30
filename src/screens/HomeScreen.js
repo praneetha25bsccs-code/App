@@ -53,7 +53,7 @@ const OVERVIEW_CARDS = [
  * move-readiness overview and a Log Out button to verify AuthStack switching.
  */
 export default function HomeScreen() {
-  const { user, signOut } = useAuth();
+  const { user, logout } = useAuth();
 
   return (
     <SafeAreaView style={components.screen}>
@@ -103,7 +103,7 @@ export default function HomeScreen() {
           <AppButton
             title="Log Out"
             variant="outline"
-            onPress={signOut}
+            onPress={logout}
             accessibilityLabel="Log out and return to welcome screen"
           />
         </View>

@@ -1,7 +1,14 @@
 import React from 'react';
+import {
+  ActivityIndicator,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { colors } from '../theme/theme';
+import { colors, spacing, typography } from '../theme/theme';
 import AppStack from './AppStack';
 import AuthStack from './AuthStack';
 
@@ -19,14 +26,31 @@ const navigationTheme = {
   },
 };
 
+function SessionLoadingScreen() {
+  return (
+    <View style={styles.loadingContainer}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor={colors.background.canvas}
+      />
+      <ActivityIndicator size="large" color={colors.primary.main} />
+      <Text style={styles.loadingText}>Restoring your workspace…</Text>
+    </View>
+  );
+}
+
 /**
  * RootNavigator
  *
- * Switches declaratively between AuthStack (Welcome, Login, Register)
- * and AppStack (authenticated screens) based on AuthContext state.
+ * Waits for local session restoration, then switches declaratively between
+ * AuthStack (Welcome, Login, Register) and AppStack (authenticated screens).
  */
 export default function RootNavigator() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <SessionLoadingScreen />;
+  }
 
   return (
     <NavigationContainer theme={navigationTheme}>
@@ -34,3 +58,17 @@ export default function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: colors.background.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  loadingText: {
+    ...typography.styles.bodySmall,
+    color: colors.text.secondary,
+  },
+});

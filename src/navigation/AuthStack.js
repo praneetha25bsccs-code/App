@@ -20,7 +20,7 @@ function WelcomeRoute({ navigation }) {
 }
 
 function LoginRoute({ navigation }) {
-  const { signIn } = useAuth();
+  const { login } = useAuth();
 
   const handleBack = () => {
     if (navigation.canGoBack()) {
@@ -40,7 +40,7 @@ function LoginRoute({ navigation }) {
   return (
     <LoginScreen
       onBack={handleBack}
-      onLogin={signIn}
+      onLogin={login}
       onNavigateToRegister={() => navigation.navigate(ROUTES.REGISTER)}
       onForgotPassword={handleForgotPassword}
     />
