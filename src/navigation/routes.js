@@ -10,6 +10,7 @@ export const ROUTES = {
   // AppStack (authenticated)
   DASHBOARD: 'Dashboard',
   TIMELINE: 'Timeline',
+  ADD_TASK: 'AddTask',
   HOME: 'Home',
 };
 

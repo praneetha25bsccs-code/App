@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   SafeAreaView,
@@ -24,6 +24,7 @@ import {
   toggleTaskCompletion,
   VALID_TASK_CATEGORIES,
 } from '../models';
+import { ROUTES } from '../navigation/routes';
 import {
   borderWidth,
   colors,
@@ -60,13 +61,43 @@ const FILTER_OPTIONS = [
  */
 export default function TimelineScreen({
   navigation = null,
+  route = null,
   initialTasks = SAMPLE_MOVING_TASKS,
+  onAddTask = null,
   onTaskPress = null,
   onBack = null,
 }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [hideCompleted, setHideCompleted] = useState(false);
+
+  const incomingTask = route?.params?.newTask;
+
+  useEffect(() => {
+    if (!incomingTask?.id) return;
+    setTasks((prev) => {
+      if (prev.some((item) => item.id === incomingTask.id)) {
+        return prev;
+      }
+      return [incomingTask, ...prev];
+    });
+    if (navigation?.setParams) {
+      navigation.setParams({ newTask: undefined });
+    }
+  }, [incomingTask, navigation]);
+
+  const handleAddTaskPress = () => {
+    if (onAddTask) {
+      onAddTask();
+      return;
+    }
+    if (navigation?.navigate) {
+      navigation.navigate(ROUTES.ADD_TASK, {
+        defaultCategory:
+          selectedCategory === 'all' ? TASK_CATEGORIES.PRE_MOVE : selectedCategory,
+      });
+    }
+  };
 
   const summary = useMemo(() => getTaskTimelineSummary(tasks), [tasks]);
 
@@ -123,28 +154,41 @@ export default function TimelineScreen({
           <View />
         )}
 
-        <TouchableOpacity
-          style={[
-            styles.toggleCompletedPill,
-            hideCompleted && styles.toggleCompletedPillActive,
-          ]}
-          onPress={() => setHideCompleted((prev) => !prev)}
-          hitSlop={tokens.hitSlop.sm}
-          activeOpacity={tokens.opacity.pressed}
-          accessibilityRole="button"
-          accessibilityLabel={
-            hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'
-          }
-        >
-          <Text
+        <View style={styles.topBarActions}>
+          <TouchableOpacity
             style={[
-              styles.toggleCompletedText,
-              hideCompleted && styles.toggleCompletedTextActive,
+              styles.toggleCompletedPill,
+              hideCompleted && styles.toggleCompletedPillActive,
             ]}
+            onPress={() => setHideCompleted((prev) => !prev)}
+            hitSlop={tokens.hitSlop.sm}
+            activeOpacity={tokens.opacity.pressed}
+            accessibilityRole="button"
+            accessibilityLabel={
+              hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'
+            }
           >
-            {hideCompleted ? 'Showing pending' : 'Hide done'}
-          </Text>
-        </TouchableOpacity>
+            <Text
+              style={[
+                styles.toggleCompletedText,
+                hideCompleted && styles.toggleCompletedTextActive,
+              ]}
+            >
+              {hideCompleted ? 'Showing pending' : 'Hide done'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.addTaskPill}
+            onPress={handleAddTaskPress}
+            hitSlop={tokens.hitSlop.sm}
+            activeOpacity={tokens.opacity.pressed}
+            accessibilityRole="button"
+            accessibilityLabel="Add new moving task"
+          >
+            <Text style={styles.addTaskPillText}>+ Add</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Screen Heading */}
@@ -381,6 +425,22 @@ const styles = StyleSheet.create({
   },
   toggleCompletedTextActive: {
     color: colors.primary.dark,
+  },
+  topBarActions: {
+    ...components.row,
+    gap: spacing.sm,
+  },
+  addTaskPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary.main,
+    ...shadows.xs,
+  },
+  addTaskPillText: {
+    ...typography.styles.caption,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary.contrast,
   },
 
   // Heading

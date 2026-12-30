@@ -5,7 +5,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { TASK_CATEGORY_META, isTaskOverdue } from '../models';
+import {
+  TASK_CATEGORY_META,
+  TASK_PRIORITY_META,
+  isTaskOverdue,
+} from '../models';
 import {
   borderWidth,
   cardStyles,
@@ -30,6 +34,8 @@ export default function TimelineTaskCard({
 }) {
   const categoryMeta =
     TASK_CATEGORY_META[task.category] || TASK_CATEGORY_META['pre-move'];
+  const priorityMeta =
+    TASK_PRIORITY_META[task.priority] || TASK_PRIORITY_META.medium;
   const overdue = isTaskOverdue(task);
   const formattedDue = formatMoveDate(task.dueDate);
 
@@ -69,28 +75,46 @@ export default function TimelineTaskCard({
 
       {/* Task Body */}
       <View style={styles.content}>
-        {/* Category Label + Status Pill */}
+        {/* Category Label + Priority + Status Pill */}
         <View style={styles.metaRow}>
-          <View
-            style={[
-              styles.categoryBadge,
-              {
-                backgroundColor: categoryMeta.bg,
-                borderColor: categoryMeta.border,
-              },
-            ]}
-          >
+          <View style={styles.badgeGroup}>
             <View
               style={[
-                styles.categoryDot,
-                { backgroundColor: categoryMeta.accent },
+                styles.categoryBadge,
+                {
+                  backgroundColor: categoryMeta.bg,
+                  borderColor: categoryMeta.border,
+                },
               ]}
-            />
-            <Text
-              style={[styles.categoryLabel, { color: categoryMeta.text }]}
             >
-              {categoryMeta.label}
-            </Text>
+              <View
+                style={[
+                  styles.categoryDot,
+                  { backgroundColor: categoryMeta.accent },
+                ]}
+              />
+              <Text
+                style={[styles.categoryLabel, { color: categoryMeta.text }]}
+              >
+                {categoryMeta.label}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.priorityBadge,
+                {
+                  backgroundColor: priorityMeta.bg,
+                  borderColor: priorityMeta.border,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.priorityLabel, { color: priorityMeta.text }]}
+              >
+                {priorityMeta.label}
+              </Text>
+            </View>
           </View>
 
           {task.isCompleted ? (
@@ -199,6 +223,22 @@ const styles = StyleSheet.create({
     ...components.rowBetween,
     gap: spacing.sm,
     flexWrap: 'wrap',
+  },
+  badgeGroup: {
+    ...components.row,
+    gap: spacing.xs + 2,
+    flexWrap: 'wrap',
+  },
+  priorityBadge: {
+    ...components.badge.base,
+    borderWidth: borderWidth.thin,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs + 1,
+  },
+  priorityLabel: {
+    ...typography.styles.caption,
+    fontSize: 11,
+    fontWeight: typography.weights.semibold,
   },
   categoryBadge: {
     ...components.badge.base,

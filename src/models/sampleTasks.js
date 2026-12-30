@@ -3,7 +3,11 @@ import {
   parseISODate,
   toISODate,
 } from '../utils/dashboardHelpers.js';
-import { createMovingTask, TASK_CATEGORIES } from './movingTask.js';
+import {
+  createMovingTask,
+  TASK_CATEGORIES,
+  TASK_PRIORITIES,
+} from './movingTask.js';
 
 /**
  * Offsets an ISO YYYY-MM-DD date string by the specified number of days.
@@ -37,6 +41,7 @@ export function createSampleMovingTasks(
       description:
         'Sort clothes, books, and seasonal items into keep, donate, and recycle piles to reduce box volume.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.MEDIUM,
       offsetDays: -14,
       isCompleted: true,
     },
@@ -46,6 +51,7 @@ export function createSampleMovingTasks(
       description:
         'Confirm pickup window, parking access, insurance coverage, and final quote with the moving company.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: -12,
       isCompleted: true,
     },
@@ -55,6 +61,7 @@ export function createSampleMovingTasks(
       description:
         'Stock up on medium and heavy-duty boxes, packing paper, bubble wrap, markers, and room color stickers.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.MEDIUM,
       offsetDays: -10,
       isCompleted: false,
     },
@@ -64,6 +71,7 @@ export function createSampleMovingTasks(
       description:
         'Set stop/start dates for electricity, gas, water, trash, and internet so the new home is ready on arrival.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: -7,
       isCompleted: false,
     },
@@ -73,6 +81,7 @@ export function createSampleMovingTasks(
       description:
         'Wrap dishes, glassware, and small appliances carefully. Mark every fragile box on at least two sides.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: -4,
       isCompleted: false,
     },
@@ -82,6 +91,7 @@ export function createSampleMovingTasks(
       description:
         'Set up mail forwarding and notify banks, employers, subscriptions, and delivery apps of your new address.',
       category: TASK_CATEGORIES.PRE_MOVE,
+      priority: TASK_PRIORITIES.LOW,
       offsetDays: -2,
       isCompleted: false,
     },
@@ -93,6 +103,7 @@ export function createSampleMovingTasks(
       description:
         'Pack passports, keys, chargers, medications, toiletries, snacks, and a change of clothes in a personal bag.',
       category: TASK_CATEGORIES.MOVING_DAY,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: 0,
       isCompleted: false,
     },
@@ -102,6 +113,7 @@ export function createSampleMovingTasks(
       description:
         'Photograph electricity, gas, and water meters and document the empty home condition before handing over keys.',
       category: TASK_CATEGORIES.MOVING_DAY,
+      priority: TASK_PRIORITIES.MEDIUM,
       offsetDays: 0,
       isCompleted: false,
     },
@@ -111,6 +123,7 @@ export function createSampleMovingTasks(
       description:
         'Guide movers on fragile stacks, verify every labeled box against your inventory, and confirm the drop-off address.',
       category: TASK_CATEGORIES.MOVING_DAY,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: 0,
       isCompleted: false,
     },
@@ -120,6 +133,7 @@ export function createSampleMovingTasks(
       description:
         'Place boxes directly into matching rooms, assemble bed frames, and double-check all locks before nightfall.',
       category: TASK_CATEGORIES.MOVING_DAY,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: 0,
       isCompleted: false,
     },
@@ -131,6 +145,7 @@ export function createSampleMovingTasks(
       description:
         'Set up bedding, coffee/tea station, daily cookware, and bathroom towels so your first night feels calm.',
       category: TASK_CATEGORIES.POST_MOVE,
+      priority: TASK_PRIORITIES.HIGH,
       offsetDays: 1,
       isCompleted: false,
     },
@@ -140,6 +155,7 @@ export function createSampleMovingTasks(
       description:
         'Test internet speed, hot water, heating/cooling, and breakers. Contact providers promptly if anything needs attention.',
       category: TASK_CATEGORIES.POST_MOVE,
+      priority: TASK_PRIORITIES.MEDIUM,
       offsetDays: 2,
       isCompleted: false,
     },
@@ -149,6 +165,7 @@ export function createSampleMovingTasks(
       description:
         'Check smoke and carbon monoxide alarms, locate the main water shut-off valve, and consider rekeying exterior doors.',
       category: TASK_CATEGORIES.POST_MOVE,
+      priority: TASK_PRIORITIES.MEDIUM,
       offsetDays: 4,
       isCompleted: false,
     },
@@ -158,6 +175,7 @@ export function createSampleMovingTasks(
       description:
         'Update driver’s license, vehicle registration, home/renter insurance policy, and register with nearby clinics or schools.',
       category: TASK_CATEGORIES.POST_MOVE,
+      priority: TASK_PRIORITIES.LOW,
       offsetDays: 7,
       isCompleted: false,
     },
@@ -174,6 +192,7 @@ export function createSampleMovingTasks(
       title: item.title,
       description: item.description,
       category: item.category,
+      priority: item.priority || TASK_PRIORITIES.MEDIUM,
       dueDate: offsetISODate(moveDateISO, item.offsetDays),
       isCompleted: item.isCompleted,
       completedAt,

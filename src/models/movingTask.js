@@ -13,6 +13,50 @@ export const TASK_CATEGORIES = {
 export const VALID_TASK_CATEGORIES = Object.values(TASK_CATEGORIES);
 
 /**
+ * Priority levels for moving timeline tasks.
+ */
+export const TASK_PRIORITIES = {
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+};
+
+export const VALID_TASK_PRIORITIES = Object.values(TASK_PRIORITIES);
+
+/**
+ * Theme-aligned metadata for rendering priority labels and badges.
+ */
+export const TASK_PRIORITY_META = {
+  [TASK_PRIORITIES.LOW]: {
+    id: TASK_PRIORITIES.LOW,
+    label: 'Low',
+    order: 2,
+    bg: colors.background.subtle,
+    text: colors.text.secondary,
+    accent: colors.text.tertiary,
+    border: colors.border.default,
+  },
+  [TASK_PRIORITIES.MEDIUM]: {
+    id: TASK_PRIORITIES.MEDIUM,
+    label: 'Medium',
+    order: 1,
+    bg: colors.status.warning.soft,
+    text: colors.status.warning.text,
+    accent: colors.status.warning.main,
+    border: colors.status.warning.border,
+  },
+  [TASK_PRIORITIES.HIGH]: {
+    id: TASK_PRIORITIES.HIGH,
+    label: 'High',
+    order: 0,
+    bg: colors.status.error.soft,
+    text: colors.status.error.text,
+    accent: colors.status.error.main,
+    border: colors.status.error.border,
+  },
+};
+
+/**
  * Theme-aligned metadata for rendering category labels, badges, and sections.
  */
 export const TASK_CATEGORY_META = {
@@ -73,6 +117,7 @@ export function validateMovingTaskInput(input = {}) {
   const description =
     typeof input.description === 'string' ? input.description.trim() : '';
   const category = input.category ?? TASK_CATEGORIES.PRE_MOVE;
+  const priority = input.priority ?? TASK_PRIORITIES.MEDIUM;
   const dueDate = typeof input.dueDate === 'string' ? input.dueDate.trim() : '';
 
   if (!title) {
@@ -89,6 +134,10 @@ export function validateMovingTaskInput(input = {}) {
 
   if (!VALID_TASK_CATEGORIES.includes(category)) {
     errors.category = `Category must be one of: ${VALID_TASK_CATEGORIES.join(', ')}.`;
+  }
+
+  if (!VALID_TASK_PRIORITIES.includes(priority)) {
+    errors.priority = `Priority must be one of: ${VALID_TASK_PRIORITIES.join(', ')}.`;
   }
 
   if (!dueDate) {
@@ -152,6 +201,7 @@ export function createMovingTask(input = {}) {
     title: input.title.trim(),
     description: typeof input.description === 'string' ? input.description.trim() : '',
     category: input.category ?? TASK_CATEGORIES.PRE_MOVE,
+    priority: input.priority ?? TASK_PRIORITIES.MEDIUM,
     dueDate: input.dueDate.trim(),
     isCompleted,
     completedAt,
@@ -208,6 +258,12 @@ export function isValidMovingTask(task) {
   if (typeof task.title !== 'string' || task.title.trim().length === 0) return false;
   if (typeof task.description !== 'string') return false;
   if (!VALID_TASK_CATEGORIES.includes(task.category)) return false;
+  if (
+    task.priority !== undefined &&
+    !VALID_TASK_PRIORITIES.includes(task.priority)
+  ) {
+    return false;
+  }
   if (typeof task.dueDate !== 'string' || !parseISODate(task.dueDate)) return false;
   if (typeof task.isCompleted !== 'boolean') return false;
   if (task.completedAt !== null) {
